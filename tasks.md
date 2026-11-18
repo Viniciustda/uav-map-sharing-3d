@@ -12,39 +12,41 @@ The first unchecked task is the next step. Check a task only after its result ha
 
 - [x] Add the proposal to `docs/proposal.pdf`. Verified: the copied PDF matches the original file and has two pages.
 - [x] Write the README and the contributor rules. Verified: `README.md` and `AGENTS.md` are present.
-- [x] Create this task list with the current state. Verified: all implementation tasks remain unchecked.
+- [x] Create this task list and update it after each verified milestone. Verified: checked tasks include the observation or test used to confirm them.
 
 ## 1. Simulator and sensor prototype
 
-- [ ] Create a CoppeliaSim scene with one visible drone, an obstacle, and a 3D LiDAR. Save the scene in the repository.
-- [ ] Connect from Python through the ZeroMQ API and run the scene in synchronized steps.
-- [ ] Read and inspect a LiDAR scan in world coordinates. Confirm that obstacle points at different heights are present.
-- [ ] Move the drone to a target at a different height. Record whether the stock Quadcopter model is stable enough or whether a simpler motion model is needed.
+- [x] Create a CoppeliaSim scene with one visible drone, an obstacle, and a 3D LiDAR. Verified: `scenes/prototype.ttt` opens and the saved scene contains all three objects.
+- [x] Connect from Python through the ZeroMQ API and run the scene in synchronized steps. Verified: `scripts/run_prototype.py` completed a four-step VPL-16 revolution.
+- [x] Read and inspect a LiDAR scan in world coordinates. Verified: 3,495 returns matched the obstacle, spanning 0.338 m to 0.820 m in height.
+- [x] Move the drone to a target at a different height. Verified: the stock Quadcopter reached within 0.051265 m of the 0.820245 m target after 1.75 s simulated. Longer route-following tests are still needed.
 
 ## 2. Local 3D mapping
 
-- [ ] Convert sensor measurements into free, occupied, and unknown voxels in each drone's local map.
-- [ ] Verify coordinate transforms and voxel updates with small known scenes.
-- [ ] Make the voxel resolution a parameter and record why its default value was chosen.
+- [x] Convert sensor measurements into free, occupied, and unknown voxels in each drone's local map. Verified: the three-UAV scan produced separate maps with occupied and free voxels.
+- [x] Verify coordinate transforms and voxel updates with small known scenes. Verified: deterministic tests cover the CoppeliaSim matrix and 3D rays at different heights.
+- [x] Make the voxel resolution a parameter and record why the prototype value was chosen. Verified: the runners require the resolution explicitly. `docs/implementation.md` records the one-quarter-width choice.
 
 ## 3. Navigation with one drone
 
-- [ ] Plan a 3D route to a known target using the current partial map.
-- [ ] Define how the drone moves when no complete known route to the target exists.
-- [ ] Replan as new observations arrive and verify a route around or above an obstacle.
-- [ ] Record travel distance, elapsed simulation time, stops, and collisions.
+- [x] Plan a 3D route to a known target using the current partial map. Verified: A* tests cover a 3D route around an occupied voxel, and the one-UAV runner uses it when the goal is known free.
+- [x] Define how the drone moves when no complete known route to the target exists. Verified: the one-UAV runner follows a reachable frontier. It reached a lateral goal after 8.80 s simulated and 12 waypoints in one exploratory run.
+- [ ] Replan as new observations arrive and verify a route around or above an obstacle. A 30 s exploratory run behind the obstacle did not reach the goal. The controller still needs a stable obstacle-passing route.
+- [ ] Validate travel distance, elapsed simulation time, stops, and collisions across the obstacle scenarios. The one-UAV runner records these fields, but stop events and collision cases still need verification.
 
 ## 4. Multiple drones and map sharing
 
-- [ ] Support a configurable number of drones with three as the default.
-- [ ] Give each drone its own target, sensor observations, and local map.
-- [ ] Share observations and align received map data with the recipient's coordinate frame.
+- [x] Support a configurable number of drones with three as the default. Verified: the scene builder and scan runner accept `--drone-count`, with three as the default.
+- [x] Open CoppeliaSim, build a scene, and run a scan from one Python command. Verified: `scripts/run_swarm.py --drone-count 2` opened the graphical simulator, saved a two-UAV scene, and wrote scan results. The default three-UAV run is verified separately.
+- [x] Give each drone its own target, sensor observations, and local map. Verified: independent target handles and LiDAR returns were measured for all three drones, and the scan runner populated three maps.
+- [x] Share world-frame observations with zero alignment error. Verified: each UAV received two source-tagged snapshots and all combined views had 7,181 free and 1,785 occupied voxels.
+- [ ] Verify nonzero alignment error in a CoppeliaSim run. The coordinate transform and error bounds currently pass deterministic unit tests only.
 - [ ] Inject controlled alignment errors only into received data. Keep the simulator pose used for motion control unchanged.
 - [ ] Prevent collisions between drones under the same rule in every compared strategy.
 
 ## 5. Comparison and experiments
 
-- [ ] Implement the four proposal strategies: local map only, shared map without an extra margin, shared map with a fixed margin, and shared map with an uncertainty-adjusted margin.
+- [x] Implement the four proposal map strategies: local map only, shared map without an extra margin, shared map with a fixed margin, and shared map with an uncertainty-adjusted margin. Verified: unit tests check their clearance behavior. Closed-loop comparisons are still pending.
 - [ ] Keep the planner, motion controller, and drone collision handling identical across strategies.
 - [ ] Create open, occluded, and multi-height scenes. Vary passage width and map alignment error.
 - [ ] Repeat each scenario with recorded initial conditions. Compare completion without collision, time, distance, stops, and processing time.

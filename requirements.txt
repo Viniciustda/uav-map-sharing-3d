@@ -1,0 +1,5 @@
+# Author: Vinicius Trindade
+# Date: Nov 18, 2026
+# Purpose: Record the tested CoppeliaSim Python client version.
+
+coppeliasim_zmqremoteapi_client==2.0.4
