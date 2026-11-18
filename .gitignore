@@ -1,0 +1,10 @@
+# Author: Vinicius Trindade
+# Date: Nov 17, 2026
+# Purpose: Exclude local environments and generated files.
+
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+results/
+*.log
