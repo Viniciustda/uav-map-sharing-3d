@@ -31,7 +31,7 @@ The first unchecked task is the next step. Check a task only after its result ha
 
 - [x] Plan a 3D route to a known target using the current partial map. Verified: A* tests cover a 3D route around an occupied voxel, and the one-UAV runner uses it when the goal is known free.
 - [x] Define how the drone moves when no complete known route to the target exists. Verified: the one-UAV runner follows a reachable frontier. It reached a lateral goal after 8.80 s simulated and 12 waypoints in one exploratory run.
-- [ ] Replan as new observations arrive and verify a route around or above an obstacle. A 30 s exploratory run behind the obstacle did not reach the goal. The controller still needs a stable obstacle-passing route.
+- [ ] Replan as new observations arrive and verify a route around or above an obstacle. At the documented hidden goal the baseline reached 44 waypoints in 30.00 s. Two runs with segment revalidation stopped at the same turn after 4.50 s because lateral tracking entered a cell with 0.256 m clearance, below the required 0.290 m. The lateral control trial reached its goal in 9.10 s. Stable obstacle passage remains open.
 - [ ] Validate travel distance, elapsed simulation time, stops, and collisions across the obstacle scenarios. The one-UAV runner records these fields, but stop events and collision cases still need verification.
 
 ## 4. Multiple drones and map sharing

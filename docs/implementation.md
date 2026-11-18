@@ -30,6 +30,7 @@ The planner measures clearance from the center of a candidate cell to an occupie
 | 4 drone widths between starting positions | Scene construction rule. It gives at least three drone widths of lateral gap between model centers before motion. |
 | Obstacle at 3 drone widths and height of 2 widths | Scene construction rule that places a measurable obstacle in front of each starting point and extends it across drone altitude. |
 | 0.820245 m altitude target | Twice the measured model width for the one-UAV vertical motion check. |
+| (2.050613, 0, 0.410123) m hidden goal | Five measured drone widths along x, on the starting centerline at the starting altitude. The prototype obstacle is centered at three widths. This is the single-UAV regression scenario. |
 | 0.051265 m arrival radius | Half the chosen voxel edge length. It is a spatial test tolerance, not a controller setting. |
 | 5 s prototype flight limit | Test timeout above the observed 1.75 s arrival time. It is not a benchmark duration. |
 | Six grid neighbors | The axis-aligned 3D voxel graph. This convention avoids cutting through an obstacle corner. |
@@ -48,3 +49,27 @@ Experimental translation and yaw errors, physical drone radius, and the fixed ma
 In an earlier one-UAV scene run, a complete LiDAR rotation returned 10,026 points. The obstacle produced returns between 0.338 m and 0.820 m. The stock Quadcopter reached within 0.051265 m of the altitude target after 1.75 s simulated. In an earlier saved three-UAV scene run, one rotation returned 12,626, 13,198, and 11,317 points respectively. Each drone received two other map snapshots. All three combined planning views contained 7,181 free and 1,785 occupied voxels. A newly generated scene can produce different counts.
 
 In the one-UAV navigation scene, a lateral goal 0.820245 m from the start was reached after 8.80 s simulated. The drone traveled 1.263 m through 12 waypoints and no collision was reported with the prototype obstacle or floor. A goal behind the obstacle was not reached in 30 s simulated. That run recorded 4.684 m traveled, 44 waypoints, and no detected collision. The repeated replanning did not provide stable progress toward the goal. These are exploratory runs, not a collision-safety guarantee. Robustness to alignment error and improvement over local-only navigation still require the remaining tasks in `tasks.md`.
+
+On the desktop installation, the original controller at `a7a66be` flew toward the hidden goal for 30.00 s simulated. It traveled 4.684 m, reached 44 waypoints, replanned 45 times and ended 1.58 m from the goal without detected contact. Startup and flight took 208 s of wall time. The scene, voxel resolution, LiDAR frequency and arrival tolerance were the same as in the one-UAV prototype.
+
+The single-UAV runner now retains the selected route and checks its active segment after each LiDAR observation. An invalid segment interrupts the command and holds the measured position. One continuous hold counts as one stop. Floor and obstacle contact are checked at every step, including the initial scan. Reported flight time and path length start after that scan. Planning time includes segment checks.
+
+Two graphical runs to the hidden goal produced the same six reached waypoints, 0.733 m flown, one stop and no contact at 4.50 s simulated. On the first turn the controller commanded a move toward negative y and kept the target x at 0.5639205 m. The drone continued moving in positive x and crossed the voxel boundary at x = 0.615186 m. The center of its new cell had 0.2563275 m of clearance to the nearest occupied voxel, below the model radius of 0.2900005 m. The controller interrupted the segment and the planner could not find a route from that cell. This measurement identifies turn tracking as the next part of the obstacle trial.
+
+The same controller reached the lateral goal in 9.10 s simulated over 1.225 m, with one plan, no stops and no detected contact. Startup and flight took 57.38 s on the desktop. To exercise the positive collision case, the prototype obstacle was moved in memory to the drone's starting position plus one voxel along x. The surfaces intersected and the run reported a collision during the first scan, before any waypoint or measured flight distance. With coincident centers the drone was contained within the obstacle and the surface intersection query returned zero. The collision metric records detected surface contact on simulation steps.
+
+In a captured sector with 578 LiDAR returns, grid ray integration produced 567 free and 75 occupied cells before and after optimizing the inner loop. Across 16 alternating timed integrations per implementation on this computer, the median decreased from 29.66 ms to 18.13 ms. The timing covers grid integration only. The 58,875 synthetic test rays and the captured sector gave identical ordered voxel sequences.
+
+### Position-step calibration
+
+Each calibration used a fresh copy of the prototype scene, one full LiDAR revolution before the position command, a positive displacement of one voxel (0.102531 m) and the 0.05 s physics step. The five-second observation window is an experimental convention shared by the three axes. Speeds come from successive world positions. The braking estimate is the change in velocity divided by elapsed time from the maximum sampled velocity to the first nonpositive sample.
+
+| Axis | Peak velocity (m/s) | Mean braking deceleration to first reversal (m/s²) | Peak overshoot (m) |
+| --- | ---: | ---: | ---: |
+| x | 0.14350 | 0.14391 | 0.02852 |
+| y | 0.13915 | 0.13581 | 0.02692 |
+| z | 0.08035 | No reversal in 5 s | 0.00597 |
+
+The reference speed of 0.08 m/s is the lowest measured peak across the three axes, rounded down to a hundredth. The reference acceleration of 0.13 m/s² uses the lower of the two measured horizontal braking rates, rounded down the same way. The values parameterize a reference trajectory for the stock controller. The motion profile follows Lynch and Park, [Modern Robotics, §9.2.2.2, pp. 330–332](https://hades.mech.northwestern.edu/images/b/b2/MR-2up.pdf).
+
+The controller groups successive centers on a straight portion of the A* path. It reduces the commanded speed before a change of direction and measures the drone's speed from consecutive simulation poses. At a turn, the estimated braking distance must fit within one quarter of the arrival radius and the sum of position error and braking distance must fit within the full radius. The one-quarter allocation is a tracking convention. The hidden-goal tracking trial allows up to 90 simulated seconds, three times the original exploratory budget. The start, goal, sensor, grid, arrival radius and obstacle are identical. The first 30 s remain available for comparison in the sampled trajectory.

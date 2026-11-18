@@ -8,6 +8,8 @@ Date:   Nov 18, 2026
 from __future__ import annotations
 
 import argparse
+from collections import deque
+from contextlib import nullcontext
 import json
 from math import ceil, dist, hypot, isfinite
 from pathlib import Path
@@ -16,9 +18,18 @@ from time import perf_counter
 from coppeliasim_zmqremoteapi_client import RemoteAPIClient
 
 from uav_map_sharing.coppelia_sensor import read_world_scan
-from uav_map_sharing.map_sharing import SharedMapStore, Strategy
-from uav_map_sharing.path_planner import plan_to_frontier, plan_with_clearances
-from uav_map_sharing.voxel_map import Point3D, VoxelMap
+from uav_map_sharing.motion_profile import is_settled, position_reference
+from uav_map_sharing.path_planner import (
+    plan_to_frontier, plan_with_clearances, segment_is_safe,
+)
+from uav_map_sharing.simulator_session import (
+    REPOSITORY_ROOT, add_session_arguments, simulator_root, simulator_session,
+)
+from uav_map_sharing.voxel_map import Cell3D, Point3D, VoxelMap
+
+
+DEFAULT_SPEED = 0.08
+DEFAULT_ACCELERATION = 0.13
 
 
 def _model_radius(sim: object, drone: int) -> float:
@@ -64,12 +75,96 @@ def _observe(sim: object, drone: int, sensor: int, voxel_map: VoxelMap) -> int:
     return len(points)
 
 
+def _has_contact(
+    sim: object, drone_parts: int, obstacle: int, floor: int,
+) -> bool:
+    """Check the drone collection against both stationary colliders.
+
+    @author Gustavo Ferreira Dias
+    @date Nov 18, 2026
+    @brief Detect obstacle or floor contact at the current simulation step.
+    @param sim - simulator API proxy
+    @param drone_parts - collection containing the drone and attached parts
+    @param obstacle - prototype obstacle handle
+    @param floor - scene floor handle
+    @return whether the drone touches an obstacle or the floor
+    """
+    return any(
+        sim.checkCollision(drone_parts, collider)[0] > 0
+        for collider in (obstacle, floor)
+    )
+
+
+def _plan_waypoints(
+    voxel_map: VoxelMap, current: Point3D, goal: Point3D,
+    clearances: dict[Cell3D, float], minimum_altitude: float,
+) -> deque[Point3D]:
+    """Choose the next route from the current local map.
+
+    @author Gustavo Ferreira Dias
+    @date Nov 18, 2026
+    @brief Keep ordered waypoints for a confirmed goal or a reachable frontier.
+    @param voxel_map - latest local occupancy evidence
+    @param current - measured drone position
+    @param goal - requested world-coordinate destination
+    @param clearances - physical clearance at each occupied voxel
+    @param minimum_altitude - lower bound for candidate cell centers
+    @return waypoints from the drone's position to the planned destination
+    """
+    route = plan_with_clearances(
+        voxel_map, current, goal, clearances, minimum_altitude
+    )
+    if route is None:
+        route = plan_to_frontier(
+            voxel_map, current, goal, clearances, minimum_altitude
+        )
+    elif len(route) == 1 or route[-1] != goal:
+        route.append(goal)
+    return deque(route[1:] if route else ())
+
+
+def _straight_prefix(
+    voxel_map: VoxelMap, current: Point3D, waypoints: deque[Point3D],
+    clearances: dict[Cell3D, float], minimum_altitude: float,
+) -> int:
+    """Find the longest safe prefix of the next straight grid segment.
+
+    @author Gustavo Ferreira Dias
+    @date Nov 18, 2026
+    @brief Keep each grid turn and shorten the segment if clearance changes.
+    @param voxel_map - latest occupancy evidence
+    @param current - measured drone position
+    @param waypoints - remaining ordered grid centers and optional final goal
+    @param clearances - required clearance at each occupied cell
+    @param minimum_altitude - lower bound for candidate cell centers
+    @return number of consecutive waypoints represented by this segment
+    """
+    previous = voxel_map.cell_at(current)
+    direction = None
+    count = 0
+    for waypoint in waypoints:
+        cell = voxel_map.cell_at(waypoint)
+        step = tuple(b - a for a, b in zip(previous, cell))
+        if count and step != direction:
+            break
+        direction = step
+        previous = cell
+        count += 1
+    while count and not segment_is_safe(
+        voxel_map, current, waypoints[count - 1], clearances, minimum_altitude
+    ):
+        count -= 1
+    return count
+
+
 def run(
     goal: Point3D,
     voxel_resolution: float,
     lidar_frequency: float,
     arrival_radius: float,
     maximum_time: float,
+    maximum_speed: float = DEFAULT_SPEED,
+    acceleration: float = DEFAULT_ACCELERATION,
 ) -> dict:
     """Follow locally known cells toward a goal or reachable frontier.
 
@@ -81,12 +176,15 @@ def run(
     @param lidar_frequency - model's LiDAR revolution frequency in hertz
     @param arrival_radius - allowed distance to a waypoint or goal
     @param maximum_time - simulated time limit in seconds
+    @param maximum_speed - maximum reference speed in meters per second
+    @param acceleration - reference acceleration and braking magnitude
     @return route progress and collision measurements
     """
     if not all(isfinite(axis) for axis in goal):
         raise ValueError("goal coordinates must be finite")
     for value in (
-        voxel_resolution, lidar_frequency, arrival_radius, maximum_time
+        voxel_resolution, lidar_frequency, arrival_radius, maximum_time,
+        maximum_speed, acceleration,
     ):
         if not isfinite(value) or value <= 0:
             raise ValueError("run parameters must be finite and positive")
@@ -115,6 +213,10 @@ def run(
     replans = 0
     stops = 0
     trajectory = []
+    waypoints = deque()
+    segment_end = None
+    segment_arrivals = []
+    hold_position = None
     planning_seconds = 0.0
     collided = False
     status = "time_limit"
@@ -122,56 +224,100 @@ def run(
     client.setStepping(True)
     sim.startSimulation()
     try:
-        scan_steps = ceil(1 / (lidar_frequency * sim.getSimulationTimeStep()))
+        dt = sim.getSimulationTimeStep()
+        scan_steps = ceil(1 / (lidar_frequency * dt))
+        current = tuple(sim.getObjectPosition(drone, sim.handle_world))
         for _ in range(scan_steps):
             client.step()
             point_count += _observe(sim, drone, sensor, voxel_map)
-        current = tuple(sim.getObjectPosition(drone, sim.handle_world))
+            position = tuple(sim.getObjectPosition(drone, sim.handle_world))
+            speed = dist(current, position) / dt
+            current = position
+            if _has_contact(sim, drone_parts, obstacle, floor):
+                collided = True
+                status = "collision"
+                break
         start_time = sim.getSimulationTime()
-        while sim.getSimulationTime() - start_time < maximum_time:
-            if dist(current, goal) <= arrival_radius:
+        while not collided:
+            now = sim.getSimulationTime()
+            if (segment_end is None and is_settled(
+                current, goal, speed, arrival_radius, acceleration
+            )):
                 status = "arrived"
                 break
+            if now - start_time >= maximum_time:
+                break
             planning_start = perf_counter()
-            view, clearances = SharedMapStore(1, voxel_map).planning_view(
-                Strategy.LOCAL, radius, 0
+            clearances = dict.fromkeys(voxel_map.occupied_cells, radius)
+            braking = hold_position is not None and not is_settled(
+                current, hold_position, speed, arrival_radius, acceleration
             )
-            route = plan_with_clearances(
-                view, current, goal, clearances, minimum_altitude
-            )
-            if route is None:
-                route = plan_to_frontier(
-                    view, current, goal, clearances, minimum_altitude
+            if segment_end is None and not braking:
+                if not waypoints:
+                    waypoints = _plan_waypoints(
+                        voxel_map, current, goal, clearances, minimum_altitude
+                    )
+                    replans += 1
+                segment_count = _straight_prefix(
+                    voxel_map, current, waypoints, clearances, minimum_altitude
                 )
+                if segment_count:
+                    segment_start = current
+                    segment_time = now
+                    segment_end = waypoints[segment_count - 1]
+            moving = segment_end is not None
+            if moving:
+                reference = position_reference(
+                    segment_start, segment_end, now - segment_time + dt,
+                    maximum_speed, acceleration,
+                )
+                moving = segment_is_safe(
+                    voxel_map, current, segment_end, clearances,
+                    minimum_altitude,
+                ) and (reference == segment_end or segment_is_safe(
+                    voxel_map, current, reference, clearances, minimum_altitude
+                ))
             planning_seconds += perf_counter() - planning_start
-            replans += 1
-            if route is None:
-                status = "no_safe_route"
-                stops += 1
-                break
-            waypoint = goal if len(route) == 1 else route[1]
-            sim.setObjectPosition(target, waypoint, sim.handle_world)
-            while sim.getSimulationTime() - start_time < maximum_time:
-                client.step()
-                point_count += _observe(sim, drone, sensor, voxel_map)
-                position = tuple(sim.getObjectPosition(drone, sim.handle_world))
-                distance_traveled += dist(current, position)
-                current = position
-                obstacle_collision, _ = sim.checkCollision(drone_parts, obstacle)
-                floor_collision, _ = sim.checkCollision(drone_parts, floor)
-                if obstacle_collision > 0 or floor_collision > 0:
-                    collided = True
-                    status = "collision"
-                    break
-                if dist(current, waypoint) <= arrival_radius:
-                    waypoints_reached += 1
-                    trajectory.append(current)
-                    break
-                if voxel_map.cell_at(waypoint) in voxel_map.occupied_cells:
+            if moving:
+                sim.setObjectPosition(target, reference, sim.handle_world)
+                hold_position = None
+            elif not braking:
+                if hold_position is None:
+                    sim.setObjectPosition(target, current, sim.handle_world)
                     stops += 1
+                    hold_position = current
+                segment_end = None
+                if not waypoints:
+                    status = "no_safe_route"
                     break
-            if collided:
+                waypoints.clear()
+
+            client.step()
+            point_count += _observe(sim, drone, sensor, voxel_map)
+            position = tuple(sim.getObjectPosition(drone, sim.handle_world))
+            step_distance = dist(current, position)
+            speed = step_distance / dt
+            distance_traveled += step_distance
+            current = position
+            if _has_contact(sim, drone_parts, obstacle, floor):
+                collided = True
+                status = "collision"
                 break
+            if moving and reference == segment_end and is_settled(
+                current, segment_end, speed, arrival_radius, acceleration
+            ):
+                for _ in range(segment_count):
+                    waypoints.popleft()
+                waypoints_reached += 1
+                trajectory.append(current)
+                segment_arrivals.append({
+                    "seconds": sim.getSimulationTime() - start_time,
+                    "target": segment_end,
+                    "position": current,
+                    "error_meters": dist(current, segment_end),
+                    "speed_mps": speed,
+                })
+                segment_end = None
         return {
             "status": status,
             "collided": collided,
@@ -185,6 +331,9 @@ def run(
             "replans": replans,
             "stops": stops,
             "trajectory": trajectory,
+            "segment_arrivals": segment_arrivals,
+            "maximum_speed": maximum_speed,
+            "acceleration": acceleration,
             "final_position": current,
             "goal": goal,
             "drone_radius": radius,
@@ -202,18 +351,39 @@ def main() -> None:
     @brief Execute a one-UAV navigation run in CoppeliaSim.
     """
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--launch", action="store_true",
+                        help="open a fresh CoppeliaSim prototype scene")
+    add_session_arguments(parser)
     parser.add_argument("--goal", required=True, type=float, nargs=3)
     parser.add_argument("--voxel-resolution", required=True, type=float)
     parser.add_argument("--lidar-frequency", required=True, type=float)
     parser.add_argument("--arrival-radius", required=True, type=float)
     parser.add_argument("--maximum-time", required=True, type=float)
+    parser.add_argument("--maximum-speed", type=float, default=DEFAULT_SPEED)
+    parser.add_argument("--acceleration", type=float,
+                        default=DEFAULT_ACCELERATION)
     parser.add_argument("--output", required=True, type=Path)
     arguments = parser.parse_args()
-    result = run(
-        tuple(arguments.goal), arguments.voxel_resolution,
-        arguments.lidar_frequency, arguments.arrival_radius,
-        arguments.maximum_time,
-    )
+    if not arguments.launch and (
+        arguments.headless or arguments.coppelia_root is not None
+        or arguments.startup_timeout is not None or arguments.run_timeout is not None
+    ):
+        parser.error("automatic session options require --launch")
+    session = nullcontext()
+    if arguments.launch:
+        session = simulator_session(
+            simulator_root(arguments.coppelia_root),
+            arguments.startup_timeout, arguments.run_timeout,
+            scene=REPOSITORY_ROOT / "scenes" / "prototype.ttt",
+            headless=arguments.headless,
+        )
+    with session:
+        result = run(
+            tuple(arguments.goal), arguments.voxel_resolution,
+            arguments.lidar_frequency, arguments.arrival_radius,
+            arguments.maximum_time,
+            arguments.maximum_speed, arguments.acceleration,
+        )
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
     arguments.output.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))

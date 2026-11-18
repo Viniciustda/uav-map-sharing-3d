@@ -63,6 +63,18 @@ class MappingPlanningTests(unittest.TestCase):
         voxel_map.integrate_scan((0.9, 0.1, 0.5), [(2.1, 1.9, 0.5)])
         self.assertEqual(voxel_map.state((1, 1, 0)), CellState.FREE)
 
+    def test_ray_ends_on_grid_corner_with_mixed_directions(self) -> None:
+        """Stop each axis inside the endpoint voxel.
+
+        @author Gustavo Ferreira Dias
+        @date Nov 18, 2026
+        @brief Cover simultaneous boundary crossings at a scan endpoint.
+        """
+        voxel_map = VoxelMap(1.0)
+        voxel_map.integrate_scan((0.5, 0.5, 0.5), [(1.0, 0.0, 0.5)])
+        self.assertEqual(voxel_map.free_cells, {(0, 0, 0)})
+        self.assertEqual(voxel_map.occupied_cells, {(1, 0, 0)})
+
     def test_route_changes_height_around_a_blocked_cell(self) -> None:
         """Require a known, obstacle-free route with altitude change.
 

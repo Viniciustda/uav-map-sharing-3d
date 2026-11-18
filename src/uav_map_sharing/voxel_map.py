@@ -99,8 +99,9 @@ class VoxelMap:
         """
         for hit in hits:
             ray_cells = self._ray_cells(origin, hit)
-            self.free_cells.update(ray_cells[:-1])
-            self.occupied_cells.add(ray_cells[-1])
+            endpoint = ray_cells.pop()
+            self.free_cells.update(ray_cells)
+            self.occupied_cells.add(endpoint)
         self.free_cells.difference_update(self.occupied_cells)
 
     def mark_robot_pose(self, center: Point3D, sensor_origin: Point3D) -> None:
@@ -128,27 +129,43 @@ class VoxelMap:
         """
         if not all(isfinite(axis) for axis in (*origin, *hit)):
             raise ValueError("ray coordinates must be finite")
-        current = list(self.cell_at(origin))
+        current = self.cell_at(origin)
         end = self.cell_at(hit)
-        cells = [tuple(current)]
+        cells = [current]
+        if current == end:
+            return cells
         direction = [last - first for first, last in zip(origin, hit)]
-        axis_steps = [0 if axis == 0 else (1 if axis > 0 else -1) for axis in direction]
+        axis_steps = [
+            0 if axis == 0 else (1 if axis > 0 else -1) for axis in direction
+        ]
         next_boundary = [
             (index + (step > 0)) * self.resolution
             for index, step in zip(current, axis_steps)
         ]
         crossing_time = [
-            (boundary - first) / axis if axis else inf
-            for boundary, first, axis in zip(next_boundary, origin, direction)
+            (boundary - first) / axis if index != last else inf
+            for boundary, first, axis, index, last in zip(
+                next_boundary, origin, direction, current, end
+            )
         ]
         crossing_interval = [
             self.resolution / abs(axis) if axis else inf for axis in direction
         ]
-        while tuple(current) != end:
-            first_crossing = min(crossing_time)
-            for index in range(3):
-                if crossing_time[index] == first_crossing:
-                    current[index] += axis_steps[index]
-                    crossing_time[index] += crossing_interval[index]
-            cells.append(tuple(current))
+        x, y, z = current
+        end_x, end_y, end_z = end
+        step_x, step_y, step_z = axis_steps
+        time_x, time_y, time_z = crossing_time
+        interval_x, interval_y, interval_z = crossing_interval
+        while cells[-1] != end:
+            first_crossing = min(time_x, time_y, time_z)
+            if time_x == first_crossing:
+                x += step_x
+                time_x = inf if x == end_x else time_x + interval_x
+            if time_y == first_crossing:
+                y += step_y
+                time_y = inf if y == end_y else time_y + interval_y
+            if time_z == first_crossing:
+                z += step_z
+                time_z = inf if z == end_z else time_z + interval_z
+            cells.append((x, y, z))
         return cells
