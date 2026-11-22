@@ -1,0 +1,5 @@
+# Author: Vinicius Trindade
+# Date: Nov 19, 2026
+# Purpose: Add plotting support for the optional metrics scripts.
+
+matplotlib==3.10.9

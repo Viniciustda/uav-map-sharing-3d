@@ -88,7 +88,10 @@ class VoxelMap:
             return CellState.FREE
         return CellState.UNKNOWN
 
-    def integrate_scan(self, origin: Point3D, hits: Iterable[Point3D]) -> None:
+    def integrate_scan(
+        self, origin: Point3D, hits: Iterable[Point3D],
+        misses: Iterable[Point3D] = (),
+    ) -> None:
         """Mark traversed voxels free and measured endpoints occupied.
 
         @author Vinicius Trindade
@@ -96,12 +99,15 @@ class VoxelMap:
         @brief Add a set of finite-return LiDAR rays to the map.
         @param origin - sensor origin in world coordinates, in meters
         @param hits - measured obstacle points in world coordinates, in meters
+        @param misses - endpoints of beams with no hit within sensor range
         """
         for hit in hits:
             ray_cells = self._ray_cells(origin, hit)
             endpoint = ray_cells.pop()
             self.free_cells.update(ray_cells)
             self.occupied_cells.add(endpoint)
+        for endpoint in misses:
+            self.free_cells.update(self._ray_cells(origin, endpoint))
         self.free_cells.difference_update(self.occupied_cells)
 
     def mark_robot_pose(self, center: Point3D, sensor_origin: Point3D) -> None:

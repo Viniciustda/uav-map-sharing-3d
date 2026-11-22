@@ -7,9 +7,10 @@ Date:   Nov 17, 2026
 from __future__ import annotations
 
 from collections import deque
+from dataclasses import dataclass
 from heapq import heappop, heappush
 from itertools import count
-from math import ceil, isfinite
+from math import ceil, floor, isfinite
 
 from .voxel_map import Cell3D, Point3D, VoxelMap
 
@@ -18,6 +19,61 @@ AXIS_STEPS: tuple[Cell3D, ...] = (
     (0, 1, 0), (0, -1, 0),
     (0, 0, 1), (0, 0, -1),
 )
+
+
+@dataclass(frozen=True)
+class BoxClearance:
+    """Conservative axis-aligned extent around a UAV center.
+
+    @author Vinicius Trindade
+    @date Nov 19, 2026
+    @brief Inflate occupied voxels by horizontal and vertical body extents.
+    """
+
+    horizontal: float
+    vertical: float
+
+    def __post_init__(self) -> None:
+        """Validate the measured extents.
+
+        @author Vinicius Trindade
+        @date Nov 19, 2026
+        @brief Reject negative or nonfinite body extents.
+        """
+        if any(not isfinite(value) or value < 0
+               for value in (self.horizontal, self.vertical)):
+            raise ValueError("body clearances must be finite and nonnegative")
+
+
+Clearance = float | BoxClearance
+
+
+def _clearance_extent(clearance: Clearance) -> float:
+    """Return a bound for nearby-voxel search.
+
+    @author Vinicius Trindade
+    @date Nov 19, 2026
+    @brief Use the largest dimension of either clearance model.
+    @param clearance - spherical distance or body-box extents
+    @return maximum clearance in meters
+    """
+    if isinstance(clearance, BoxClearance):
+        return max(clearance.horizontal, clearance.vertical)
+    return clearance
+
+
+def _valid_clearance(clearance: Clearance) -> bool:
+    """Check one obstacle clearance value.
+
+    @author Vinicius Trindade
+    @date Nov 19, 2026
+    @brief Accept validated body boxes or nonnegative scalar distances.
+    @param clearance - obstacle-specific safety extent
+    @return whether the clearance can be used by the planner
+    """
+    if isinstance(clearance, BoxClearance):
+        return True
+    return isinstance(clearance, (int, float)) and isfinite(clearance) and clearance >= 0
 
 
 def _heuristic(cell: Cell3D, goal: Cell3D) -> int:
@@ -35,7 +91,7 @@ def _heuristic(cell: Cell3D, goal: Cell3D) -> int:
 
 def _within_clearance(
     cell: Cell3D,
-    obstacle_clearances: dict[Cell3D, float],
+    obstacle_clearances: dict[Cell3D, Clearance],
     resolution: float,
     maximum_clearance: float,
 ) -> bool:
@@ -62,11 +118,19 @@ def _within_clearance(
                 clearance_meters = obstacle_clearances.get(obstacle)
                 if clearance_meters is None:
                     continue
-                distance_squared = sum(
+                axis_distances = tuple(
                     max(abs(first - last) * resolution - resolution / 2, 0) ** 2
                     for first, last in zip(cell, obstacle)
                 )
-                if distance_squared <= clearance_meters ** 2:
+                if isinstance(clearance_meters, BoxClearance):
+                    blocked = (
+                        axis_distances[0] <= clearance_meters.horizontal ** 2
+                        and axis_distances[1] <= clearance_meters.horizontal ** 2
+                        and axis_distances[2] <= clearance_meters.vertical ** 2
+                    )
+                else:
+                    blocked = sum(axis_distances) <= clearance_meters ** 2
+                if blocked:
                     return False
     return True
 
@@ -105,7 +169,7 @@ def plan_with_clearances(
     voxel_map: VoxelMap,
     start: Point3D,
     goal: Point3D,
-    obstacle_clearances: dict[Cell3D, float],
+    obstacle_clearances: dict[Cell3D, Clearance],
     minimum_altitude: float | None = None,
 ) -> list[Point3D] | None:
     """Find a known-space route with obstacle-specific margins.
@@ -122,14 +186,15 @@ def plan_with_clearances(
     """
     if set(obstacle_clearances) != voxel_map.occupied_cells:
         raise ValueError("each occupied voxel needs one clearance")
-    if any(
-        not isfinite(clearance) or clearance < 0
-        for clearance in obstacle_clearances.values()
-    ):
+    if any(not _valid_clearance(clearance)
+           for clearance in obstacle_clearances.values()):
         raise ValueError("obstacle clearances must be finite and nonnegative")
     if minimum_altitude is not None and not isfinite(minimum_altitude):
         raise ValueError("minimum_altitude must be finite")
-    maximum_clearance = max(obstacle_clearances.values(), default=0)
+    maximum_clearance = max(
+        (_clearance_extent(value) for value in obstacle_clearances.values()),
+        default=0,
+    )
     start_cell = voxel_map.cell_at(start)
     goal_cell = voxel_map.cell_at(goal)
     free_cells = voxel_map.free_cells
@@ -200,7 +265,7 @@ def plan_to_frontier(
     voxel_map: VoxelMap,
     start: Point3D,
     goal: Point3D,
-    obstacle_clearances: dict[Cell3D, float],
+    obstacle_clearances: dict[Cell3D, Clearance],
     minimum_altitude: float | None = None,
 ) -> list[Point3D] | None:
     """Find a reachable known-free cell beside unknown space.
@@ -217,10 +282,8 @@ def plan_to_frontier(
     """
     if set(obstacle_clearances) != voxel_map.occupied_cells:
         raise ValueError("each occupied voxel needs one clearance")
-    if any(
-        not isfinite(clearance) or clearance < 0
-        for clearance in obstacle_clearances.values()
-    ):
+    if any(not _valid_clearance(clearance)
+           for clearance in obstacle_clearances.values()):
         raise ValueError("obstacle clearances must be finite and nonnegative")
     if minimum_altitude is not None and not isfinite(minimum_altitude):
         raise ValueError("minimum_altitude must be finite")
@@ -230,7 +293,10 @@ def plan_to_frontier(
     if (minimum_altitude is not None
             and voxel_map.center_of(start_cell)[2] < minimum_altitude):
         return None
-    maximum_clearance = max(obstacle_clearances.values(), default=0)
+    maximum_clearance = max(
+        (_clearance_extent(value) for value in obstacle_clearances.values()),
+        default=0,
+    )
     if not _within_clearance(
         start_cell, obstacle_clearances, voxel_map.resolution, maximum_clearance
     ):
@@ -288,14 +354,14 @@ def segment_is_safe(
     voxel_map: VoxelMap,
     start: Point3D,
     end: Point3D,
-    obstacle_clearances: dict[Cell3D, float],
+    obstacle_clearances: dict[Cell3D, Clearance],
     minimum_altitude: float | None = None,
 ) -> bool:
-    """Check the observed grid cells crossed by a motion segment.
+    """Check free cells and physical clearance along a motion segment.
 
     @author Vinicius Trindade
     @date Nov 18, 2026
-    @brief Revalidate a direct move after a new sensor observation.
+    @brief Revalidate a direct move against the measured obstacle volumes.
     @param voxel_map - latest occupancy grid
     @param start - current drone position
     @param end - active waypoint
@@ -305,18 +371,163 @@ def segment_is_safe(
     """
     if set(obstacle_clearances) != voxel_map.occupied_cells:
         raise ValueError("each occupied voxel needs one clearance")
+    if any(not _valid_clearance(value)
+           for value in obstacle_clearances.values()):
+        raise ValueError("obstacle clearances must be finite and nonnegative")
     if minimum_altitude is not None and not isfinite(minimum_altitude):
         raise ValueError("minimum_altitude must be finite")
-    maximum_clearance = max(obstacle_clearances.values(), default=0)
+    if minimum_altitude is not None and min(start[2], end[2]) < minimum_altitude:
+        return False
     for cell in voxel_map._ray_cells(start, end):
         if cell not in voxel_map.free_cells:
             return False
         if (minimum_altitude is not None
                 and voxel_map.center_of(cell)[2] < minimum_altitude):
             return False
-        if not _within_clearance(
-            cell, obstacle_clearances, voxel_map.resolution,
-            maximum_clearance
-        ):
+    resolution = voxel_map.resolution
+    maximum_clearance = max(
+        (_clearance_extent(value) for value in obstacle_clearances.values()),
+        default=0,
+    )
+    bounds = [
+        range(
+            floor((min(first, last) - maximum_clearance) / resolution) - 1,
+            floor((max(first, last) + maximum_clearance) / resolution) + 1,
+        )
+        for first, last in zip(start, end)
+    ]
+    for x in bounds[0]:
+        for y in bounds[1]:
+            for z in bounds[2]:
+                obstacle = (x, y, z)
+                clearance = obstacle_clearances.get(obstacle)
+                if clearance is None:
+                    continue
+                if obstacle_intersects_segment(
+                    start, end, obstacle, resolution, clearance,
+                ):
+                    return False
+    return True
+
+
+def obstacle_intersects_segment(
+    start: Point3D, end: Point3D, cell: Cell3D,
+    resolution: float, clearance: Clearance,
+) -> bool:
+    """Check whether one occupied voxel blocks a swept centerline.
+
+    @author Vinicius Trindade
+    @date Nov 19, 2026
+    @brief Use the same obstacle geometry for safety and event provenance.
+    @param start - first segment endpoint in world meters
+    @param end - second segment endpoint in world meters
+    @param cell - occupied voxel index
+    @param resolution - voxel edge length in meters
+    @param clearance - scalar or body-box safety extent
+    @return whether the segment touches the inflated occupied voxel
+    """
+    if isinstance(clearance, BoxClearance):
+        return _segment_intersects_inflated_box(
+            start, end, cell, resolution, clearance,
+        )
+    return _segment_box_distance_squared(
+        start, end, cell, resolution,
+    ) <= clearance ** 2
+
+
+def _segment_intersects_inflated_box(
+    start: Point3D, end: Point3D, cell: Cell3D,
+    resolution: float, clearance: BoxClearance,
+) -> bool:
+    """Check a segment against an occupied voxel expanded by the UAV body.
+
+    @author Vinicius Trindade
+    @date Nov 19, 2026
+    @brief Intersect the centerline with a conservative swept-body box.
+    @param start - first segment endpoint in world meters
+    @param end - second segment endpoint in world meters
+    @param cell - occupied voxel index
+    @param resolution - voxel edge length in meters
+    @param clearance - horizontal and vertical body extents
+    @return whether the swept body touches the occupied voxel
+    """
+    entry = 0.0
+    exit_time = 1.0
+    margins = (clearance.horizontal, clearance.horizontal,
+               clearance.vertical)
+    for first, last, index, margin in zip(start, end, cell, margins):
+        lower = index * resolution - margin
+        upper = (index + 1) * resolution + margin
+        delta = last - first
+        if delta == 0:
+            if first < lower or first > upper:
+                return False
+            continue
+        near = (lower - first) / delta
+        far = (upper - first) / delta
+        entry = max(entry, min(near, far))
+        exit_time = min(exit_time, max(near, far))
+        if entry > exit_time:
             return False
     return True
+
+
+def _segment_box_distance_squared(
+    start: Point3D, end: Point3D, cell: Cell3D, resolution: float,
+) -> float:
+    """Find the minimum squared distance from a segment to a voxel volume.
+
+    @author Vinicius Trindade
+    @date Nov 18, 2026
+    @brief Minimize piecewise quadratic point-to-box distance on a segment.
+    @param start - first segment endpoint in world coordinates
+    @param end - second segment endpoint in world coordinates
+    @param cell - occupied voxel index
+    @param resolution - voxel edge length in meters
+    @return minimum squared Euclidean distance in square meters
+    """
+    lower = tuple(index * resolution for index in cell)
+    upper = tuple(bound + resolution for bound in lower)
+    direction = tuple(last - first for first, last in zip(start, end))
+    times = {0.0, 1.0}
+    for first, delta, low, high in zip(start, direction, lower, upper):
+        if delta:
+            times.update(
+                value for boundary in (low, high)
+                if 0 < (value := (boundary - first) / delta) < 1
+            )
+    ordered = sorted(times)
+
+    def squared_distance(time: float) -> float:
+        """Measure point-to-box distance at one segment time.
+
+        @author Vinicius Trindade
+        @date Nov 18, 2026
+        @brief Clamp each coordinate to the voxel volume.
+        @param time - segment fraction from zero to one
+        @return squared distance to the voxel volume
+        """
+        return sum(
+            max(low - (first + time * delta), 0,
+                (first + time * delta) - high) ** 2
+            for first, delta, low, high in zip(start, direction, lower, upper)
+        )
+
+    best = min(squared_distance(time) for time in ordered)
+    for first_time, last_time in zip(ordered, ordered[1:]):
+        midpoint = (first_time + last_time) / 2
+        coefficients = []
+        for first, delta, low, high in zip(start, direction, lower, upper):
+            coordinate = first + midpoint * delta
+            if coordinate < low:
+                coefficients.append((delta, first - low))
+            elif coordinate > high:
+                coefficients.append((delta, first - high))
+        denominator = sum(slope ** 2 for slope, _ in coefficients)
+        if denominator:
+            optimum = -sum(
+                slope * offset for slope, offset in coefficients
+            ) / denominator
+            if first_time < optimum < last_time:
+                best = min(best, squared_distance(optimum))
+    return best

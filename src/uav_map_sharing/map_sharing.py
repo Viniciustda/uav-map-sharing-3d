@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from math import cos, hypot, isfinite, pi, sin, sqrt
 
+from .path_planner import BoxClearance, Clearance
 from .voxel_map import Cell3D, Point3D, VoxelMap
 
 
@@ -122,6 +123,10 @@ class SharedMapStore:
         default_factory=dict
     )
 
+    _free_cache: dict[int, tuple[MapSnapshot, AlignmentError, frozenset]] = field(
+        default_factory=dict, init=False, repr=False,
+    )
+
     def receive(self, snapshot: MapSnapshot, alignment: AlignmentError) -> None:
         """Replace an older original snapshot from the same source.
 
@@ -144,7 +149,8 @@ class SharedMapStore:
         strategy: Strategy,
         drone_radius: float,
         fixed_margin: float,
-    ) -> tuple[VoxelMap, dict[Cell3D, float]]:
+        drone_half_height: float | None = None,
+    ) -> tuple[VoxelMap, dict[Cell3D, Clearance]]:
         """Build a planning map and clearance for each occupied cell.
 
         @author Vinicius Trindade
@@ -153,36 +159,64 @@ class SharedMapStore:
         @param strategy - one of the four proposal strategies
         @param drone_radius - physical clearance radius in meters
         @param fixed_margin - added margin for the fixed strategy in meters
+        @param drone_half_height - measured vertical extent with tracking margin
         @return combined map and obstacle-specific clearance values
         """
         if not isfinite(drone_radius) or drone_radius < 0:
             raise ValueError("drone_radius must be finite and nonnegative")
         if not isfinite(fixed_margin) or fixed_margin < 0:
             raise ValueError("fixed_margin must be finite and nonnegative")
+        if drone_half_height is not None and (
+            not isfinite(drone_half_height) or drone_half_height < 0
+        ):
+            raise ValueError("drone_half_height must be valid")
         resolution = self.local_map.resolution
         half_diagonal = sqrt(3) * resolution / 2
-        remote_clearance = drone_radius + half_diagonal
         combined = VoxelMap(
             resolution,
             set(self.local_map.free_cells),
             set(self.local_map.occupied_cells),
         )
-        clearances = {
-            cell: drone_radius for cell in self.local_map.occupied_cells
-        }
+        body_clearance = (
+            drone_radius if drone_half_height is None
+            else BoxClearance(drone_radius, drone_half_height)
+        )
+        clearances: dict[Cell3D, Clearance] = dict.fromkeys(
+            self.local_map.occupied_cells, body_clearance
+        )
         if strategy == Strategy.LOCAL:
             return combined, clearances
 
         for snapshot, alignment in self.received.values():
-            transformed_free = {
-                self._align_cell(cell, snapshot, alignment)
-                for cell in snapshot.free_cells
-            }
+            cached = self._free_cache.get(snapshot.source_id)
+            if cached is None or cached[0] is not snapshot or cached[1] != alignment:
+                transformed_free = (
+                    snapshot.free_cells
+                    if alignment.yaw == 0 and not any(alignment.translation)
+                    else frozenset(
+                        self._align_cell(cell, snapshot, alignment)
+                        for cell in snapshot.free_cells
+                    )
+                )
+                self._free_cache[snapshot.source_id] = (
+                    snapshot, alignment, transformed_free,
+                )
+            else:
+                transformed_free = cached[2]
             combined.free_cells.update(transformed_free)
             for cell in snapshot.occupied_cells:
-                aligned_cell = self._align_cell(cell, snapshot, alignment)
+                aligned_position = self._aligned_position(
+                    cell, snapshot, alignment
+                )
+                aligned_cell = self.local_map.cell_at(aligned_position)
                 if aligned_cell in self.local_map.free_cells:
                     continue
+                aligned_center = self.local_map.center_of(aligned_cell)
+                center_offset = sqrt(sum(
+                    (axis - center) ** 2
+                    for axis, center in zip(aligned_position, aligned_center)
+                ))
+                rotation_spread = 2 * half_diagonal * sin(abs(alignment.yaw) / 2)
                 extra_margin = 0.0
                 if strategy == Strategy.SHARED_FIXED:
                     extra_margin = fixed_margin
@@ -199,10 +233,24 @@ class SharedMapStore:
                 combined.occupied_cells.add(aligned_cell)
                 if aligned_cell in self.local_map.occupied_cells:
                     continue
-                clearances[aligned_cell] = max(
-                    clearances.get(aligned_cell, 0),
-                    remote_clearance + extra_margin,
-                )
+                total_margin = center_offset + rotation_spread + extra_margin
+                if drone_half_height is None:
+                    clearances[aligned_cell] = max(
+                        clearances.get(aligned_cell, 0),
+                        drone_radius + total_margin,
+                    )
+                else:
+                    previous = clearances.get(aligned_cell)
+                    remote = BoxClearance(
+                        drone_radius + total_margin,
+                        drone_half_height + total_margin,
+                    )
+                    clearances[aligned_cell] = (
+                        remote if previous is None else BoxClearance(
+                            max(previous.horizontal, remote.horizontal),
+                            max(previous.vertical, remote.vertical),
+                        )
+                    )
         combined.free_cells.difference_update(combined.occupied_cells)
         return combined, clearances
 
@@ -219,6 +267,23 @@ class SharedMapStore:
         @param alignment - actual map offset at the receiver
         @return voxel index after alignment in the receiver's grid
         """
+        return self.local_map.cell_at(
+            self._aligned_position(cell, snapshot, alignment)
+        )
+
+    def _aligned_position(
+        self, cell: Cell3D, snapshot: MapSnapshot, alignment: AlignmentError
+    ) -> Point3D:
+        """Transform the center of one received voxel.
+
+        @author Vinicius Trindade
+        @date Nov 19, 2026
+        @brief Return the continuous center before receiver-grid quantization.
+        @param cell - sender's original voxel index
+        @param snapshot - source map and alignment anchor
+        @param alignment - actual map offset at the receiver
+        @return transformed voxel center in world meters
+        """
         center = self.local_map.center_of(cell)
         x = center[0] - snapshot.anchor[0]
         y = center[1] - snapshot.anchor[1]
@@ -230,4 +295,4 @@ class SharedMapStore:
         shifted = tuple(
             axis + offset for axis, offset in zip(rotated, alignment.translation)
         )
-        return self.local_map.cell_at(shifted)
+        return shifted

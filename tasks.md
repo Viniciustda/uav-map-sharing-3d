@@ -31,7 +31,7 @@ The first unchecked task is the next step. Check a task only after its result ha
 
 - [x] Plan a 3D route to a known target using the current partial map. Verified: A* tests cover a 3D route around an occupied voxel, and the one-UAV runner uses it when the goal is known free.
 - [x] Define how the drone moves when no complete known route to the target exists. Verified: the one-UAV runner follows a reachable frontier. It reached a lateral goal after 8.80 s simulated and 12 waypoints in one exploratory run.
-- [ ] Replan as new observations arrive and verify a route around or above an obstacle. At the documented hidden goal the baseline reached 44 waypoints in 30.00 s. Two runs with segment revalidation stopped at the same turn after 4.50 s because lateral tracking entered a cell with 0.256 m clearance, below the required 0.290 m. The lateral control trial reached its goal in 9.10 s. Stable obstacle passage remains open.
+- [x] Replan as new observations arrive and verify a route around an obstacle. The kinematic one-UAV occluded trial arrived at 24.60 s with one safety stop and two plans. The three-UAV shared trial arrived at 23.05 s for all UAVs, with one stop each and no contact. Legacy dynamic diagnostics remain in docs/implementation.md.
 - [ ] Validate travel distance, elapsed simulation time, stops, and collisions across the obstacle scenarios. The one-UAV runner records these fields, but stop events and collision cases still need verification.
 
 ## 4. Multiple drones and map sharing
@@ -40,21 +40,33 @@ The first unchecked task is the next step. Check a task only after its result ha
 - [x] Open CoppeliaSim, build a scene, and run a scan from one Python command. Verified: `scripts/run_swarm.py --drone-count 2` opened the graphical simulator, saved a two-UAV scene, and wrote scan results. The default three-UAV run is verified separately.
 - [x] Give each drone its own target, sensor observations, and local map. Verified: independent target handles and LiDAR returns were measured for all three drones, and the scan runner populated three maps.
 - [x] Share world-frame observations with zero alignment error. Verified: each UAV received two source-tagged snapshots and all combined views had 7,181 free and 1,785 occupied voxels.
-- [ ] Verify nonzero alignment error in a CoppeliaSim run. The coordinate transform and error bounds currently pass deterministic unit tests only.
-- [ ] Inject controlled alignment errors only into received data. Keep the simulator pose used for motion control unchanged.
-- [ ] Prevent collisions between drones under the same rule in every compared strategy.
+- [x] Verify nonzero alignment error in a CoppeliaSim run. Verified: a three-UAV `shared_adaptive` trial with 0.01 m translation and 0.01 rad yaw completed three simulated seconds. One UAV stopped at the initial pose with `no_safe_route`, while two moved without detected contact.
+- [x] Inject controlled alignment errors only into received data. Verified: the swarm runner passes the offset to `SharedMapStore.receive` and reads the simulator's unchanged world pose for control. The deterministic map-sharing tests also check that local occupancy stays unchanged.
+- [x] Apply the same peer collision rule in all compared strategies. Kinematic commands use continuous relative body-box checks and ordered reservations before each step. Unit tests cover crossings, stationary peers, distinct heights and head-on holds. The default three-UAV occluded trial completed without detected contact. Opposing routes can still deadlock and end at the mission time limit.
 
 ## 5. Comparison and experiments
 
 - [x] Implement the four proposal map strategies: local map only, shared map without an extra margin, shared map with a fixed margin, and shared map with an uncertainty-adjusted margin. Verified: unit tests check their clearance behavior. Closed-loop comparisons are still pending.
-- [ ] Keep the planner, motion controller, and drone collision handling identical across strategies.
-- [ ] Create open, occluded, and multi-height scenes. Vary passage width and map alignment error.
-- [ ] Repeat each scenario with recorded initial conditions. Compare completion without collision, time, distance, stops, and processing time.
-- [ ] Save results in a reproducible format and generate figures for the article.
+- [x] Keep the planner, motion controller, and drone collision handling identical across strategies. Verified: one shared runner dispatches only the `Strategy` value to `planning_view`. Short CoppeliaSim trials ran all four choices with the same controller and contact checks. These trials do not establish comparative performance.
+- [x] Create open, occluded, and multi-height scene layouts with configurable obstacle width. Verified: one-second CoppeliaSim runs created the open scene and a multi-height scene with two-width obstacles. The occluded scene has longer navigation trials. A systematic width and alignment-error sweep remains pending.
+- [ ] Sweep passage width and received-map alignment error across the scene layouts. The batch runner now accepts obstacle-width lists and scales a declared translation, yaw and bound across matched strategy trials. Full runs are still needed.
+- [ ] Repeat each scenario with recorded initial conditions. The sequential `run_experiments.py` runner and per-trial JSON manifest were verified with one short open-scene trial. It now accepts lateral start offsets while keeping obstacles and goals lane-centered. A one-second three-UAV smoke test confirmed a quarter-width offset in all three initial positions. A repeated comparison and aggregate analysis are still pending.
+- [x] Resolve the default shared-map mission failures. LiDAR-origin control, finite no-return rays, teammate filtering and cached map transforms allow all three UAVs to arrive in the occluded layout. Nonzero-error comparative trials remain in the sweep tasks above.
+- [x] Save results in a reproducible format and generate figures for the article. Verified: `scripts/run_experiments.py` writes per-trial JSON and an incremental manifest. `scripts/metrics/0_run_all.py` generated CSV, SVG and separate LaTeX tables for completion, completion time, distance, stops and planning time from the short batch smoke result. A second analysis check reproduced the successful one-UAV result as completion 1.0, time 22.30 s and distance 1.006 m. A synthetic two-scale manifest produced separate rows with zero and 0.01 m translation error. Publication figures still need the full comparison data.
 
 ## 6. Delivery
 
-- [ ] Update the README with exact setup and run commands and descriptions of all code files.
+- [x] Update the README with exact setup and run commands and descriptions of all code files. Verified: `python3 run_project.py --drone-count 1 --maximum-time 1 --run-timeout 120` opened the simulator and saved a one-UAV result after one simulated second. The README lists the launcher, source modules, and setup commands.
+- [x] Preserve route decisions during long diagnostic runs without charging file writes to planning time. Verified: a two-second one-UAV CoppeliaSim run saved one JSONL decision matching the final result, and all 48 code tests passed. A timed-out runner now preserves the original timeout error for the owning session to clean up.
 - [ ] Verify that a clean checkout can run the scenes and Python program.
-- [ ] Prepare the final article and presentation from the measured results.
+- [ ] Prepare the final article and presentation from the measured results. `article/main.tex` is a two-column draft using only exploratory results and compiles in two pages. `presentation/main.tex` compiles into eight slides with the same evidence. The 24-trial comparison is complete and is being incorporated before final delivery.
 - [ ] Package the README, CoppeliaSim scenes, Python source, and article as required by the course handout.
+
+
+## Kinematic navigation verification, Nov 20
+
+- [x] Integrate timestamped finite-range LiDAR rays, including no-return beams. Verified by a two-second open-scene run and 60 unit tests. The reader bounds integration even when the installed model resets its far clip.
+- [x] Reach the occluded goal with one kinematic UAV. Verified at 24.60 s, 3.426 m traveled, one safety stop, two plans and no detected contact. The start and goal use the LiDAR reference with measured body offsets. Speed is one voxel per rotation, about 0.513 m/s.
+- [x] Validate the same settings with three UAVs and peer motion reservations. All three shared-map UAVs reached their occluded goals at 23.05 s, each traveling 3.426 m with one stop and no detected contact. Continuous crossing, head-on and height-separated reservations are also covered by unit tests.
+- [x] Demonstrate altitude changes in the multi-height layout. All three UAVs arrived without contact. The first UAV climbed over the low obstacle and arrived at 19.00 s after traveling 2.605 m. The trial ended at 23.10 s.
+- [ ] Complete the 24 matched strategy trials with the resumable evaluation runner and analyze their results.

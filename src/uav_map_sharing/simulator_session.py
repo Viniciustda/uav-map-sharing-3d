@@ -124,6 +124,12 @@ def _launch_simulator(
     environment["PYTHONPATH"] = os.pathsep.join(
         [*python_paths, environment.get("PYTHONPATH", "")]
     )
+    environment["LD_LIBRARY_PATH"] = os.pathsep.join((
+        "/usr/local/openssl-1.1.1/lib",
+        "/usr/lib/x86_64-linux-gnu/openssl-1.1",
+        str(root),
+        environment.get("LD_LIBRARY_PATH", ""),
+    ))
     command = [
         "bwrap", "--die-with-parent", "--ro-bind", "/", "/",
         "--bind", str(runtime), str(runtime),
@@ -133,11 +139,11 @@ def _launch_simulator(
     x11_socket = Path("/tmp/.X11-unix")
     if x11_socket.is_dir():
         command.extend(["--bind", str(x11_socket), str(x11_socket)])
-    command.extend(["--", str(root / "coppeliaSim.sh")])
+    command.extend(["--", str(root / "coppeliaSim")])
     if headless:
         command.append("-h")
     if scene is not None:
-        command.append(f"-f{scene.resolve()}")
+        command.extend(["-f", str(scene.resolve())])
     log = (runtime / "coppelia.log").open("a")
     try:
         try:

@@ -63,3 +63,24 @@ def is_settled(
     error = dist(position, destination)
     return (braking_distance <= arrival_radius / 4
             and error + braking_distance <= arrival_radius)
+
+
+def has_stopped_forward(
+    start: Point3D, end: Point3D,
+    previous: Point3D, current: Point3D,
+) -> bool:
+    """Check whether motion along a segment has stopped or reversed.
+
+    @author Vinicius Trindade
+    @date Nov 18, 2026
+    @brief Hold a turn until measured progress along the old direction ends.
+    @param start - beginning of the segment being completed
+    @param end - end of the segment being completed
+    @param previous - drone position before the latest simulation step
+    @param current - drone position after the latest simulation step
+    @return whether forward displacement is nonpositive
+    """
+    return sum(
+        (new - old) * (destination - origin)
+        for origin, destination, old, new in zip(start, end, previous, current)
+    ) <= 0

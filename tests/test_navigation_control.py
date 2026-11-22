@@ -9,7 +9,9 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
 from scripts import run_navigation
-from uav_map_sharing.motion_profile import position_reference
+from uav_map_sharing.motion_profile import (
+    has_stopped_forward, position_reference,
+)
 from uav_map_sharing.voxel_map import Point3D, VoxelMap
 
 
@@ -59,6 +61,7 @@ class NavigationControlTests(TestCase):
             patch.object(run_navigation, "RemoteAPIClient",
                          return_value=client),
             patch.object(run_navigation, "_model_radius", return_value=0.6),
+            patch.object(run_navigation, "_model_half_height", return_value=0.0),
             patch.object(run_navigation, "read_world_scan", side_effect=scans),
         ):
             result = run_navigation.run(
@@ -93,6 +96,8 @@ class NavigationControlTests(TestCase):
         self.assertEqual(result["distance_meters"], 0.25)
         self.assertEqual(result["flight_seconds"], 2.0)
         self.assertFalse(result["collided"])
+        self.assertEqual(len(result["safety_events"]), 1)
+        self.assertFalse(result["safety_events"][0]["segment_safe"])
 
     def test_blocked_segment_waits_for_drone_to_settle(self) -> None:
         """Allow the drone to regain its hold position before replanning.
@@ -137,6 +142,11 @@ class NavigationControlTests(TestCase):
         self.assertEqual(result["distance_meters"], 2.0)
         self.assertEqual(result["flight_seconds"], 3.0)
         self.assertEqual(result["waypoints_reached"], 1)
+        self.assertEqual(
+            [sample["position"] for sample in result["flight_trace"]],
+            positions[1:],
+        )
+        self.assertEqual(result["flight_trace"][-1]["target"], goal)
 
     def test_collision_precedes_arrival(self) -> None:
         """Mark a contact on the arrival step as a failed mission.
@@ -213,7 +223,7 @@ class NavigationControlTests(TestCase):
         voxel_map.occupied_cells.add((2, 1, 1))
         points = deque(voxel_map.center_of((x, 0, 1)) for x in range(1, 4))
         count = run_navigation._straight_prefix(
-            voxel_map, (0.5, 0.5, 1.5), points, {(2, 1, 1): 0.6}, 0.0
+            voxel_map, (0.5, 0.5, 1.5), points, {(2, 1, 1): 0.6}, 0.0,
         )
         self.assertEqual(count, 1)
 
@@ -230,3 +240,43 @@ class NavigationControlTests(TestCase):
                                 (1.5, 0.875), (2.5, 1.0)]:
             self.assertEqual(position_reference(start, end, elapsed, 2.0, 1.0),
                              (0.0, 0.0, height))
+
+    def test_turn_requires_old_direction_to_stop(self) -> None:
+        """Keep a turn pending while the drone still advances along it.
+
+        @author Vinicius Trindade
+        @date Nov 18, 2026
+        @brief Distinguish small forward drift from reversal at a corner.
+        @param self - test case
+        """
+        start, end = (0.0, 0.0, 0.0), (1.0, 0.0, 0.0)
+        previous = (1.01, 0.0, 0.0)
+        self.assertFalse(has_stopped_forward(
+            start, end, previous, (1.02, 0.1, 0.0)
+        ))
+        self.assertTrue(has_stopped_forward(
+            start, end, previous, (1.01, 0.1, 0.0)
+        ))
+        self.assertTrue(has_stopped_forward(
+            start, end, previous, (1.00, 0.1, 0.0)
+        ))
+
+    def test_frontier_endpoint_waits_for_braking_room(self) -> None:
+        """Treat the end of an exploration route as a possible turn.
+
+        @author Vinicius Trindade
+        @date Nov 18, 2026
+        @brief Keep the last frontier waypoint until motion settles.
+        @param self - test case
+        """
+        start = (0.5, 0.5, 1.5)
+        frontier = (1.5, 0.5, 1.5)
+        positions = [start, (1.39, 0.5, 1.5), (1.51, 0.5, 1.5),
+                     (1.51, 0.5, 1.5)]
+        with patch.object(run_navigation, "_plan_waypoints",
+                          return_value=deque([frontier])):
+            result, _ = self.fly(
+                positions, (3.5, 0.5, 1.5),
+                [[(4.5, 0.5, 1.5)], [], [], []],
+            )
+        self.assertEqual(result["segment_arrivals"][0]["seconds"], 3.0)

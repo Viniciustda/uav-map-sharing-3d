@@ -8,7 +8,7 @@ import unittest
 
 from uav_map_sharing.coppelia_sensor import transform_points
 from uav_map_sharing.path_planner import (
-    plan_known_route, plan_to_frontier, segment_is_safe,
+    BoxClearance, plan_known_route, plan_to_frontier, segment_is_safe,
 )
 from uav_map_sharing.voxel_map import CellState, VoxelMap
 
@@ -199,4 +199,54 @@ class MappingPlanningTests(unittest.TestCase):
         voxel_map.occupied_cells.add((1, 0, 0))
         self.assertFalse(segment_is_safe(
             voxel_map, start, end, {(1, 0, 0): 0.0}
+        ))
+
+    def test_segment_rejects_goal_near_obstacle_face(self) -> None:
+        """Check clearance at an off-center point within a free voxel.
+
+        @author Vinicius Trindade
+        @date Nov 18, 2026
+        @brief Reject an endpoint closer to the obstacle than its voxel center.
+        """
+        voxel_map = VoxelMap(1.0)
+        voxel_map.free_cells.add((0, 0, 0))
+        voxel_map.occupied_cells.add((1, 0, 0))
+        start = (0.5, 0.5, 0.5)
+        end = (0.95, 0.5, 0.5)
+        self.assertTrue(segment_is_safe(
+            voxel_map, start, end, {(1, 0, 0): 0.04}
+        ))
+        self.assertFalse(segment_is_safe(
+            voxel_map, start, end, {(1, 0, 0): 0.1}
+        ))
+
+    def test_segment_rejects_contact_with_inflated_obstacle_boundary(self) -> None:
+        """Include the preceding voxel when the margin touches its face.
+
+        @author Vinicius Trindade
+        @date Nov 19, 2026
+        @brief Guard the lower search bound for both clearance models.
+        """
+        voxel_map = VoxelMap(1.0)
+        voxel_map.free_cells.add((2, 0, 0))
+        voxel_map.occupied_cells.add((0, 0, 0))
+        point = (2.0, 0.5, 0.5)
+        for clearance in (1.0, BoxClearance(1.0, 1.0)):
+            self.assertFalse(segment_is_safe(
+                voxel_map, point, point, {(0, 0, 0): clearance},
+            ))
+
+    def test_segment_rejects_obstacle_at_diagonal_corner(self) -> None:
+        """Check clearance between safe endpoints of a diagonal segment.
+
+        @author Vinicius Trindade
+        @date Nov 18, 2026
+        @brief Reject a path that touches an occupied voxel at mid-segment.
+        """
+        voxel_map = VoxelMap(1.0)
+        voxel_map.free_cells.update({(0, 0, 0), (1, 1, 0)})
+        voxel_map.occupied_cells.add((1, 0, 0))
+        self.assertFalse(segment_is_safe(
+            voxel_map, (0.5, 0.5, 0.5), (1.5, 1.5, 0.5),
+            {(1, 0, 0): 0.4},
         ))

@@ -1,0 +1,152 @@
+% Author: Vinicius Trindade
+% Date: Nov 19, 2026
+% Purpose: Present the implemented navigation study and measured findings.
+\documentclass[aspectratio=169]{beamer}
+\usetheme{Boadilla}
+\usecolortheme{dolphin}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\setbeamertemplate{navigation symbols}{}
+
+\title{Cooperative UAV Navigation with Shared 3D Maps}
+\subtitle{Map alignment and obstacle clearance in CoppeliaSim}
+\author[Vinicius and Gustavo]{Vinicius Trindade Dias Abel \and Gustavo Ferreira Dias}
+\institute{Mobile Robotics, UFMG}
+\date{November 2026}
+
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Research question}
+  \begin{itemize}
+    \item Three UAVs navigate to separate goals in an initially unknown 3D scene.
+    \item LiDAR observations can help a teammate plan before it sees the same obstacle.
+    \item A pose alignment error displaces received obstacle cells.
+    \item The comparison tests four ways of using received maps.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{System and information flow}
+  \centering
+  \begin{tikzpicture}[>=Latex, node distance=7mm and 13mm,
+    every node/.style={font=\small},
+    box/.style={draw,rounded corners,align=center,minimum width=25mm,
+      minimum height=9mm}]
+    \node[box] (lidar) {3D LiDAR};
+    \node[box,right=of lidar] (local) {Local voxel map};
+    \node[box,right=of local] (shared) {Received maps};
+    \node[box,below=of local] (planner) {A* or frontier};
+    \node[box,right=of planner] (flight) {Flight controller};
+    \draw[->] (lidar) -- (local);
+    \draw[->] (local) -- (shared);
+    \draw[->] (local) -- (planner);
+    \draw[->] (shared) -- (planner);
+    \draw[->] (planner) -- (flight);
+  \end{tikzpicture}
+  \vspace{5mm}
+
+  Each UAV has its own sensor, map and target. Current completed trials use
+      fixed-attitude kinematic motion and exact simulator pose.
+\end{frame}
+
+\begin{frame}{Navigation method}
+  \begin{enumerate}
+    \item Mark finite LiDAR returns occupied and traversed ray cells free.
+    \item Integrate no-return rays as free up to ten measured drone widths.
+    \item Plan through confirmed free voxels with six-connected A*.
+    \item When the goal has no known route, choose a reachable exploration frontier.
+    \item Follow short segments, check local space and reserve peer body motions.
+  \end{enumerate}
+  \vspace{2mm}
+  Planning uses the measured LiDAR-to-body offset. Speed is limited to one
+  voxel per 5 Hz scan, about 0.513 m/s. Nominal acceleration is 0.13 m/s$^2$.
+\end{frame}
+
+\begin{frame}{Map-use strategies and evaluation}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Compared strategies}
+      \begin{enumerate}
+        \item Local map only
+        \item Direct map sharing
+        \item Sharing with fixed clearance
+        \item Sharing with alignment-aware clearance
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Matched comparisons}
+      \begin{itemize}
+        \item Open, occluded and multi-height layouts
+        \item Obstacle width and start offset
+        \item Received-map translation and yaw error
+        \item Arrival, contact, time, distance and stops
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Matched trial completion}
+  \begin{table}
+    \centering
+    \small
+    \begin{tabular}{@{}lcccc@{}}
+      \toprule
+      Condition & Local & Shared & Fixed & Adaptive \\
+      \midrule
+      Open, error & 3/3 & 3/3 & 3/3 & 3/3 \\
+      Occluded, error & 3/3 & 3/3 & 3/3 & 3/3 \\
+      Multi-height, error & 3/3 & 3/3 & 2/3 & 2/3 \\
+      Occluded, zero error & 3/3 & 3/3 & 2/3 & 3/3 \\
+      Occluded, wide & 2/3 & 3/3 & 3/3 & 3/3 \\
+      Occluded, offset & 3/3 & 3/3 & 3/3 & 3/3 \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+  \vspace{2mm}
+  Twenty-four trials, 72 UAV flights, 68 arrivals and no detected contact.
+  One deterministic run per strategy and condition.
+\end{frame}
+
+\begin{frame}{Time, distance and four incomplete flights}
+  \begin{itemize}
+    \item In the wide scene, local reached 2/3 goals. The sharing strategies
+      reached 3/3. Successful-flight median time was 28.45 s for local and
+      21.60 s for sharing. The failed local flight is excluded from that median.
+    \item Three margin flights stopped with no safe route. The local UAV in
+      the wide scene was still moving at the 35 s limit.
+    \item In the open scene, all flights took 9.75 simulated seconds. Median
+      planner-call host time was 0.96 s for local and 40.14 to 44.65 s
+      for sharing.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Interpretation and limits}
+  \begin{itemize}
+    \item Fixed and adaptive produced the same flight outcomes in all five
+      conditions with injected error. At zero error, adaptive reached 3/3
+      goals and fixed reached 2/3.
+    \item Exact simulator pose is used. Localization error is injected only into received maps.
+    \item Fixed-attitude kinematic flight does not validate stock drone dynamics.
+    \item Emergency holds can stop instantly. Peer reservations can deadlock opposing routes.
+    \item Three UAVs in one run are correlated. One run per condition does not
+      support statistical reliability or a general advantage.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{References}
+  \footnotesize
+  \begin{itemize}
+    \item Hornung et al. OctoMap: An Efficient Probabilistic 3D Mapping
+      Framework Based on Octrees. \emph{Autonomous Robots}, 2013.
+    \item Yamauchi. A Frontier-Based Approach for Autonomous Exploration.
+      \emph{CIRA}, 1997.
+    \item Florence et al. NanoMap: Fast, Uncertainty-Aware Proximity Queries
+      with Lazy Search Over Local 3D Data. \emph{ICRA}, 2018.
+  \end{itemize}
+\end{frame}
+\end{document}
