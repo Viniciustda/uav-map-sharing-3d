@@ -70,3 +70,10 @@ The first unchecked task is the next step. Check a task only after its result ha
 - [x] Validate the same settings with three UAVs and peer motion reservations. All three shared-map UAVs reached their occluded goals at 23.05 s, each traveling 3.426 m with one stop and no detected contact. Continuous crossing, head-on and height-separated reservations are also covered by unit tests.
 - [x] Demonstrate altitude changes in the multi-height layout. All three UAVs arrived without contact. The first UAV climbed over the low obstacle and arrived at 19.00 s after traveling 2.605 m. The trial ended at 23.10 s.
 - [ ] Complete the 24 matched strategy trials with the resumable evaluation runner and analyze their results.
+
+## Workstation verification, Nov 22
+
+- [x] Verify the launcher and unit suite with Python 3.12. All 82 tests passed, including from a temporary copy of the tracked files using the installed dependencies.
+- [x] Run the default occluded mission with `python3 run_project.py`. All three UAVs arrived at 23.05 simulated seconds, each traveled 3.426 m with one stop and received two peer maps. No contact was detected. The recorded traces reproduced the reported distances.
+- [x] Render the default trial's recorded trajectories with `scripts/metrics/trajectories.py`. The SVG and PNG are beside `results/swarm_navigation.json`.
+- [x] Verify direct desktop startup with `python3 run_project.py --native --drone-count 1 --maximum-time 1 --output results/native-startup-smoke.json`. The UAV traveled 0.065 m in one simulated second, recorded 7,712 LiDAR points and detected no contact.

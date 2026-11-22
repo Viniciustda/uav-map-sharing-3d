@@ -40,7 +40,7 @@ Contributors: Vinicius Trindade Dias Abel (2020007112) and Gustavo Ferreira Dias
 - `src/uav_map_sharing/coppelia_sensor.py` converts point clouds to world coordinates.
 - `src/uav_map_sharing/__init__.py` marks the Python package.
 - `src/uav_map_sharing/voxel_map.py` stores free, occupied, and unknown voxels.
-- `src/uav_map_sharing/path_planner.py` plans known-space routes and frontier routes.
+- `src/uav_map_sharing/path_planner.py` plans known-space routes and frontier routes. For each search it indexes occupied voxels by row and height to speed up clearance checks.
 - `src/uav_map_sharing/motion_profile.py` interpolates a straight flight segment and checks the measured position and speed before a turn.
 - `src/uav_map_sharing/map_sharing.py` manages source maps, alignment error, and the four planning strategies.
 - `src/uav_map_sharing/swarm_sensor.py` removes returns near other UAV bodies before adding stationary occupancy evidence. The filter includes the maximum return-to-voxel-center displacement.
@@ -52,7 +52,7 @@ Contributors: Vinicius Trindade Dias Abel (2020007112) and Gustavo Ferreira Dias
 
 ## Setup
 
-The tested setup uses CoppeliaSim Edu 4.10.0, Python 3.10, and the client in `requirements.txt`. Install the Python package in a virtual environment inside this repository.
+The project uses CoppeliaSim Edu 4.10.0 and the client in `requirements.txt`. The simulator and client have been tested with Python 3.10 and 3.12. Install the client in a virtual environment inside this repository.
 
 ```bash
 python3 -m venv .venv
@@ -71,7 +71,7 @@ The automatic runners search for a single CoppeliaSim installation under `~/Apli
 export COPPELIA_ROOT="$HOME/Desktop/RoboticaMovel/CoppeliaSim_Edu_V4_10_0_rev0_Ubuntu22_04"
 ```
 
-Automatic runs use a graphical desktop for the LiDAR and the installed `bwrap` command to keep simulator writes inside `.runtime/`. The launcher waits for a simulation-state reply before starting the mission. Read `.runtime/coppelia.log` if the simulator exits during startup. The optional `--headless` flag uses CoppeliaSim's emulated headless mode. On the robotics workstation the first attempt in this mode exited before answering the API. Use the graphical command below on that machine.
+Automatic runs use a graphical desktop for the LiDAR. By default, the launcher uses Bubblewrap (`bwrap`) to restrict simulator writes. Pass `--native` to any automatic runner to launch CoppeliaSim directly with your desktop user's filesystem permissions, for example `python3 run_project.py --native`. Both modes keep simulator settings, logs and temporary files under `.runtime/` and use the current desktop's X11 authorization. The launcher waits for a simulation-state reply before starting the mission. Read `.runtime/coppelia.log` if the simulator exits during startup. The optional `--headless` flag uses CoppeliaSim's emulated headless mode. On the robotics workstation the first attempt in this mode exited before answering the API. Use the graphical command below on that machine.
 
 ## How to run
 
@@ -84,7 +84,13 @@ In kinematic mode the navigation reference is the LiDAR origin. Body goals and f
 From the repository root, start the default three-UAV navigation trial with one script. It opens CoppeliaSim, creates the scene, flies the drones, and saves `results/swarm_navigation.json`. The default shared-map strategy has exact map alignment, zero extra map margin, and a 35 s simulated trial budget. These are baseline trial settings, not validated performance values. Pass runner options after the script name to change them.
 
 ```bash
-.venv/bin/python run_project.py
+python3 run_project.py
+```
+
+The launcher uses the current Python interpreter if it can import the simulator client. Otherwise it tries the repository's `.venv`. For a quick workstation check, run one UAV for one simulated second and save the output separately. The expected status is `time_limit` after the first movement.
+
+```bash
+python3 run_project.py --drone-count 1 --maximum-time 1 --run-timeout 120 --output results/workstation-smoke.json
 ```
 
 Run the complete scene creation and scan from one command. The default is three drones. Pass `--drone-count 2` or another count from one to six to change it. The upper limit is a local resource precaution and can be raised after checking memory use. The voxel size defaults to one quarter of the measured drone width. The VPL-16 frequency defaults to its installed 5 Hz value.
@@ -249,7 +255,7 @@ Run one simulation at a time. Stop a simulation before running another script in
 Render a trial's body trajectories in meters. The command writes SVG and PNG figures beside the result. It uses recorded reference offsets and does not infer obstacle geometry.
 
 ```bash
-python3 scripts/metrics/trajectories.py --result results/swarm_navigation.json
+.venv/bin/python scripts/metrics/trajectories.py --result results/swarm_navigation.json
 ```
 
 All three axes share the same metric span for a nondegenerate trajectory. The plotting library supplies the default canvas and limits for a stationary trial. Display choices do not affect computed flight metrics.

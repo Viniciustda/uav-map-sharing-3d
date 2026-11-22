@@ -51,6 +51,8 @@ def main() -> None:
     parser.add_argument("--alignment-scales", nargs="+", type=float,
                         default=[1.0])
     parser.add_argument("--startup-timeout", type=float, default=120)
+    parser.add_argument("--native", action="store_true",
+                        help="launch CoppeliaSim directly without Bubblewrap")
     parser.add_argument("--run-timeout", type=float, default=1200)
     parser.add_argument("--output-directory", type=Path,
                         default=Path("results/experiments"))
@@ -137,6 +139,8 @@ def main() -> None:
             "--run-timeout", str(arguments.run_timeout),
             "--output", str(result_path),
         ]
+        if arguments.native:
+            command.append("--native")
         print(
             f"Trial {case_number}/{len(cases)}: {scenario}, width {width}, "
             f"start offset {offset}, alignment scale {scale}, "

@@ -466,7 +466,7 @@ def main() -> None:
             simulator_root(arguments.coppelia_root),
             arguments.startup_timeout, arguments.run_timeout,
             scene=REPOSITORY_ROOT / "scenes" / "prototype.ttt",
-            headless=arguments.headless,
+            native=arguments.native, headless=arguments.headless,
         )
     with session:
         result = run(

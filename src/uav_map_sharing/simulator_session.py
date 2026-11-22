@@ -73,6 +73,8 @@ def add_session_arguments(parser: argparse.ArgumentParser) -> None:
                         help="wall-clock startup limit in seconds (default 30)")
     parser.add_argument("--run-timeout", type=float,
                         help="wall-clock limit for startup and run (default 60 s)")
+    parser.add_argument("--native", action="store_true",
+                        help="launch CoppeliaSim directly without Bubblewrap")
     parser.add_argument("--headless", action="store_true",
                         help="hide simulator windows (requires a display)")
 
@@ -96,15 +98,17 @@ def _server_is_open() -> bool:
 
 def _launch_simulator(
     root: Path, runtime: Path, scene: Path | None, headless: bool,
+    native: bool = False,
 ) -> tuple[subprocess.Popen, TextIO]:
     """Start CoppeliaSim with repository-local writable directories.
 
     @author Vinicius Trindade
     @date Nov 18, 2026
-    @brief Restrict simulator filesystem writes to the ignored runtime folder.
+    @brief Set project-local user directories and select the launch mode.
     @param root - simulator installation directory
     @param runtime - writable directory within this repository
     @param scene - optional saved scene to open at startup
+    @param native - run directly with the current user permissions
     @param headless - hide simulator windows while keeping LiDAR rendering
     @return simulator process and its log file
     """
@@ -115,11 +119,16 @@ def _launch_simulator(
     environment = os.environ.copy()
     environment.update({
         "HOME": str(runtime / "home"),
+        "TMPDIR": str(runtime / "tmp"),
         "XDG_CONFIG_HOME": str(runtime / "config"),
         "XDG_CACHE_HOME": str(runtime / "cache"),
         "XDG_RUNTIME_DIR": str(runtime / "tmp"),
         "COPPELIASIM_USER_SETTINGS_DIR": str(runtime / "coppelia"),
     })
+    authority = Path(os.environ.get("XAUTHORITY") or Path.home() / ".Xauthority")
+    if authority.is_file():
+        authority = authority.resolve()
+        environment["XAUTHORITY"] = str(authority)
     python_paths = [site.getusersitepackages(), *site.getsitepackages()]
     environment["PYTHONPATH"] = os.pathsep.join(
         [*python_paths, environment.get("PYTHONPATH", "")]
@@ -130,16 +139,20 @@ def _launch_simulator(
         str(root),
         environment.get("LD_LIBRARY_PATH", ""),
     ))
-    command = [
-        "bwrap", "--die-with-parent", "--ro-bind", "/", "/",
-        "--bind", str(runtime), str(runtime),
-        "--dev-bind", "/dev", "/dev", "--proc", "/proc",
-        "--tmpfs", "/tmp",
-    ]
-    x11_socket = Path("/tmp/.X11-unix")
-    if x11_socket.is_dir():
-        command.extend(["--bind", str(x11_socket), str(x11_socket)])
-    command.extend(["--", str(root / "coppeliaSim")])
+    command = [str(root / "coppeliaSim")]
+    if not native:
+        wrapper = [
+            "bwrap", "--die-with-parent", "--ro-bind", "/", "/",
+            "--bind", str(runtime), str(runtime),
+            "--dev-bind", "/dev", "/dev", "--proc", "/proc",
+            "--tmpfs", "/tmp",
+        ]
+        x11_socket = Path("/tmp/.X11-unix")
+        if x11_socket.is_dir():
+            wrapper.extend(["--bind", str(x11_socket), str(x11_socket)])
+        if authority.is_file() and authority.is_relative_to("/tmp"):
+            wrapper.extend(["--ro-bind", str(authority), str(authority)])
+        command = [*wrapper, "--", *command]
     if headless:
         command.append("-h")
     if scene is not None:
@@ -233,6 +246,7 @@ def _run_timed_out(signum: int, frame: object) -> None:
 def simulator_session(
     root: Path, startup_timeout: float | None, run_timeout: float | None, *,
     scene: Path | None = None, headless: bool = False, keep_open: bool = False,
+    native: bool = False,
 ) -> Iterator[None]:
     """Own the simulator process for one run.
 
@@ -244,6 +258,7 @@ def simulator_session(
     @param run_timeout - wall-clock seconds allowed for startup and simulation
     @param scene - optional saved scene to load at startup
     @param headless - hide simulator windows while keeping sensor rendering
+    @param native - run directly with the current user permissions
     @param keep_open - wait for the user to close the window after success
     @return context manager for the running server
     """
@@ -262,7 +277,7 @@ def simulator_session(
     if _server_is_open():
         raise RuntimeError("port 23000 is already in use by another simulator")
     process, log = _launch_simulator(
-        root, REPOSITORY_ROOT / ".runtime", scene, headless
+        root, REPOSITORY_ROOT / ".runtime", scene, headless, native
     )
     previous_handler = signal.getsignal(signal.SIGALRM)
     try:

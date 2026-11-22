@@ -311,8 +311,11 @@ def run_study(arguments: argparse.Namespace) -> Path:
                 f'{case["condition"]}, {case["strategy"]}',
                 flush=True,
             )
+            command = trial_command(case, settings, result_path)
+            if arguments.native:
+                command.append("--native")
             subprocess.run(
-                trial_command(case, settings, result_path),
+                command,
                 cwd=REPOSITORY_ROOT, env=environment, check=True,
                 stdout=subprocess.DEVNULL,
             )
@@ -336,6 +339,8 @@ def main() -> None:
     parser.add_argument("--maximum-time", type=float, default=35.0)
     parser.add_argument("--goal-distance-widths", type=float, default=5.0)
     parser.add_argument("--startup-timeout", type=float, default=120.0)
+    parser.add_argument("--native", action="store_true",
+                        help="launch CoppeliaSim directly without Bubblewrap")
     parser.add_argument("--run-timeout", type=float, default=1200.0)
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--output-directory", type=Path,

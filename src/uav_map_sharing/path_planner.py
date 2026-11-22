@@ -6,6 +6,7 @@ Date:   Nov 17, 2026
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import deque
 from dataclasses import dataclass
 from heapq import heappop, heappush
@@ -89,50 +90,66 @@ def _heuristic(cell: Cell3D, goal: Cell3D) -> int:
     return sum(abs(last - first) for first, last in zip(cell, goal))
 
 
-def _within_clearance(
-    cell: Cell3D,
-    obstacle_clearances: dict[Cell3D, Clearance],
-    resolution: float,
-    maximum_clearance: float,
-) -> bool:
-    """Test a candidate voxel against occupied cells and a safety radius.
+class _ObstacleRows:
+    """Occupied x coordinates grouped by height and row for one plan."""
 
-    @author Vinicius Trindade
-    @date Nov 17, 2026
-    @brief Measure center clearance from occupied voxel volumes.
-    @param cell - candidate voxel index
-    @param obstacle_clearances - required clearance for each occupied voxel
-    @param resolution - voxel edge length in meters
-    @param maximum_clearance - largest clearance in the occupied map
-    @return whether the candidate has enough clearance
-    """
-    neighbor_range = ceil(maximum_clearance / resolution + 0.5)
-    for x_offset in range(-neighbor_range, neighbor_range + 1):
-        for y_offset in range(-neighbor_range, neighbor_range + 1):
-            for z_offset in range(-neighbor_range, neighbor_range + 1):
-                obstacle = (
-                    cell[0] + x_offset,
-                    cell[1] + y_offset,
-                    cell[2] + z_offset,
-                )
-                clearance_meters = obstacle_clearances.get(obstacle)
-                if clearance_meters is None:
+    def __init__(
+        self, clearances: dict[Cell3D, Clearance], resolution: float,
+    ) -> None:
+        """Index occupied rows for repeated center-clearance tests.
+
+        @author Gustavo Ferreira Dias
+        @date Nov 22, 2026
+        @brief Keep each occupied x coordinate sorted within its row.
+        @param clearances - required clearance for each occupied voxel
+        @param resolution - voxel edge length in meters
+        """
+        self.clearances = clearances
+        self.resolution = resolution
+        self.layers: dict[int, dict[int, list[int]]] = {}
+        maximum = max(map(_clearance_extent, clearances.values()), default=0)
+        self.radius = ceil(maximum / resolution + 0.5)
+        for x, y, z in clearances:
+            self.layers.setdefault(z, {}).setdefault(y, []).append(x)
+        for layer in self.layers.values():
+            for row in layer.values():
+                row.sort()
+
+    def allows(self, cell: Cell3D) -> bool:
+        """Test the center against occupied voxels in nearby rows.
+
+        @author Gustavo Ferreira Dias
+        @date Nov 22, 2026
+        @brief Skip empty rows while preserving each voxel's clearance rule.
+        @param cell - candidate voxel index
+        @return whether the candidate has sufficient clearance
+        """
+        cx, cy, cz = cell
+        radius = self.radius
+        resolution = self.resolution
+        for z in range(cz - radius, cz + radius + 1):
+            layer = self.layers.get(z)
+            if layer is None:
+                continue
+            for y in range(cy - radius, cy + radius + 1):
+                row = layer.get(y)
+                if row is None:
                     continue
-                axis_distances = tuple(
-                    max(abs(first - last) * resolution - resolution / 2, 0) ** 2
-                    for first, last in zip(cell, obstacle)
-                )
-                if isinstance(clearance_meters, BoxClearance):
-                    blocked = (
-                        axis_distances[0] <= clearance_meters.horizontal ** 2
-                        and axis_distances[1] <= clearance_meters.horizontal ** 2
-                        and axis_distances[2] <= clearance_meters.vertical ** 2
-                    )
-                else:
-                    blocked = sum(axis_distances) <= clearance_meters ** 2
-                if blocked:
-                    return False
-    return True
+                index = bisect_left(row, cx - radius)
+                while index < len(row) and row[index] <= cx + radius:
+                    x = row[index]
+                    clearance = self.clearances[x, y, z]
+                    dx = max(abs(cx - x) * resolution - resolution / 2, 0) ** 2
+                    dy = max(abs(cy - y) * resolution - resolution / 2, 0) ** 2
+                    dz = max(abs(cz - z) * resolution - resolution / 2, 0) ** 2
+                    if isinstance(clearance, BoxClearance):
+                        if (max(dx, dy) <= clearance.horizontal ** 2
+                                and dz <= clearance.vertical ** 2):
+                            return False
+                    elif sum((dx, dy, dz)) <= clearance ** 2:
+                        return False
+                    index += 1
+        return True
 
 
 def plan_known_route(
@@ -191,10 +208,6 @@ def plan_with_clearances(
         raise ValueError("obstacle clearances must be finite and nonnegative")
     if minimum_altitude is not None and not isfinite(minimum_altitude):
         raise ValueError("minimum_altitude must be finite")
-    maximum_clearance = max(
-        (_clearance_extent(value) for value in obstacle_clearances.values()),
-        default=0,
-    )
     start_cell = voxel_map.cell_at(start)
     goal_cell = voxel_map.cell_at(goal)
     free_cells = voxel_map.free_cells
@@ -205,13 +218,10 @@ def plan_with_clearances(
         for cell in (start_cell, goal_cell)
     ):
         return None
-    if not _within_clearance(
-        start_cell, obstacle_clearances, voxel_map.resolution, maximum_clearance
-    ):
+    obstacle_rows = _ObstacleRows(obstacle_clearances, voxel_map.resolution)
+    if not obstacle_rows.allows(start_cell):
         return None
-    if not _within_clearance(
-        goal_cell, obstacle_clearances, voxel_map.resolution, maximum_clearance
-    ):
+    if not obstacle_rows.allows(goal_cell):
         return None
 
     sequence = count()
@@ -240,13 +250,10 @@ def plan_with_clearances(
             if (minimum_altitude is not None
                     and voxel_map.center_of(neighbor)[2] < minimum_altitude):
                 continue
-            if not _within_clearance(
-                neighbor, obstacle_clearances, voxel_map.resolution,
-                maximum_clearance
-            ):
-                continue
             new_distance = distance + 1
             if new_distance >= best_distance.get(neighbor, float("inf")):
+                continue
+            if not obstacle_rows.allows(neighbor):
                 continue
             best_distance[neighbor] = new_distance
             predecessor[neighbor] = current
@@ -293,13 +300,8 @@ def plan_to_frontier(
     if (minimum_altitude is not None
             and voxel_map.center_of(start_cell)[2] < minimum_altitude):
         return None
-    maximum_clearance = max(
-        (_clearance_extent(value) for value in obstacle_clearances.values()),
-        default=0,
-    )
-    if not _within_clearance(
-        start_cell, obstacle_clearances, voxel_map.resolution, maximum_clearance
-    ):
+    obstacle_rows = _ObstacleRows(obstacle_clearances, voxel_map.resolution)
+    if not obstacle_rows.allows(start_cell):
         return None
 
     queue = deque([start_cell])
@@ -332,10 +334,7 @@ def plan_to_frontier(
             if (minimum_altitude is not None
                     and voxel_map.center_of(neighbor)[2] < minimum_altitude):
                 continue
-            if not _within_clearance(
-                neighbor, obstacle_clearances, voxel_map.resolution,
-                maximum_clearance
-            ):
+            if not obstacle_rows.allows(neighbor):
                 continue
             distance[neighbor] = distance[current] + 1
             predecessor[neighbor] = current

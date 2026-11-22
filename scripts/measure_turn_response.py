@@ -174,7 +174,7 @@ def main() -> None:
     with simulator_session(
         simulator_root(arguments.coppelia_root), arguments.startup_timeout,
         arguments.run_timeout, scene=REPOSITORY_ROOT / "scenes" / "prototype.ttt",
-        headless=arguments.headless,
+        native=arguments.native, headless=arguments.headless,
     ):
         report = measure(
             arguments.turn_x, arguments.duration, arguments.lidar_frequency,

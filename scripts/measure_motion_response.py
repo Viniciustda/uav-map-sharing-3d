@@ -100,7 +100,7 @@ def main() -> None:
     with simulator_session(
         simulator_root(args.coppelia_root), args.startup_timeout,
         args.run_timeout, scene=REPOSITORY_ROOT / "scenes" / "prototype.ttt",
-        headless=args.headless,
+        native=args.native, headless=args.headless,
     ):
         report = measure(args.axis, args.displacement, args.duration,
                          args.lidar_frequency)

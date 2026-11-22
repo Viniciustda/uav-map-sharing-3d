@@ -915,7 +915,7 @@ def main() -> None:
     root = simulator_root(arguments.coppelia_root)
     with simulator_session(
         root, arguments.startup_timeout, arguments.run_timeout,
-        headless=arguments.headless,
+        native=arguments.native, headless=arguments.headless,
     ):
         scene_path = REPOSITORY_ROOT / ".runtime" / (
             f"swarm_navigation_{arguments.drone_count}.ttt"
