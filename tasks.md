@@ -58,8 +58,8 @@ The first unchecked task is the next step. Check a task only after its result ha
 
 - [x] Update the README with exact setup and run commands and descriptions of all code files. Verified: `python3 run_project.py --drone-count 1 --maximum-time 1 --run-timeout 120` opened the simulator and saved a one-UAV result after one simulated second. The README lists the launcher, source modules, and setup commands.
 - [x] Preserve route decisions during long diagnostic runs without charging file writes to planning time. Verified: a two-second one-UAV CoppeliaSim run saved one JSONL decision matching the final result, and all 48 code tests passed. A timed-out runner now preserves the original timeout error for the owning session to clean up.
-- [ ] Verify that a clean checkout can run the scenes and Python program.
-- [ ] Prepare the final article and presentation from the measured results. `article/main.tex` is a two-column draft using only exploratory results and compiles in two pages. `presentation/main.tex` compiles into eight slides with the same evidence. The 24-trial comparison is complete and is being incorporated before final delivery.
+- [x] Verify that a clean checkout can run the scenes and Python program. An archive of commit `aefb8d5` with a newly installed virtual environment completed `python3 run_project.py --native --drone-count 1 --maximum-time 1 --run-timeout 150`. It created the scene, recorded 7,712 points, moved 0.065 m and finished at the requested limit without contact.
+- [ ] Prepare the final article and presentation from the measured results. Both sources include the original six-condition comparison. The slide deck also shows the measured local demonstration. The original manifest and trial files are needed to independently verify the historical measurements.
 - [ ] Package the README, CoppeliaSim scenes, Python source, and article as required by the course handout.
 
 
@@ -69,7 +69,7 @@ The first unchecked task is the next step. Check a task only after its result ha
 - [x] Reach the occluded goal with one kinematic UAV. Verified at 24.60 s, 3.426 m traveled, one safety stop, two plans and no detected contact. The start and goal use the LiDAR reference with measured body offsets. Speed is one voxel per rotation, about 0.513 m/s.
 - [x] Validate the same settings with three UAVs and peer motion reservations. All three shared-map UAVs reached their occluded goals at 23.05 s, each traveling 3.426 m with one stop and no detected contact. Continuous crossing, head-on and height-separated reservations are also covered by unit tests.
 - [x] Demonstrate altitude changes in the multi-height layout. All three UAVs arrived without contact. The first UAV climbed over the low obstacle and arrived at 19.00 s after traveling 2.605 m. The trial ended at 23.10 s.
-- [ ] Complete the 24 matched strategy trials with the resumable evaluation runner and analyze their results.
+- [ ] Recover the historical manifest and the 24 trial JSON files, then reproduce the metrics. The original study summary reports 68 arrivals in 72 UAV missions.
 
 ## Workstation verification, Nov 22
 

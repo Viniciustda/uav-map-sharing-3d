@@ -8,6 +8,7 @@
 \usepackage{lmodern}
 \usepackage{booktabs}
 \usepackage{tikz}
+\graphicspath{{figures/}{presentation/figures/}}
 \usetikzlibrary{arrows.meta,positioning}
 \setbeamertemplate{navigation symbols}{}
 
@@ -90,6 +91,23 @@
   \end{columns}
 \end{frame}
 
+\begin{frame}{Mapping and navigating the occluded scene}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.48\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=.52\textheight,keepaspectratio]{initial_map.png}
+
+      \small Initial LiDAR slice from a separate short run. Dark cells are occupied, teal cells are free, and gray cells are unknown.
+    \end{column}
+    \begin{column}{.50\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=.52\textheight,keepaspectratio]{body_trajectories.png}
+
+      \small Full shared-map flight. Each UAV traveled 3.426 m and arrived at 23.05 simulated seconds, with one stop and no detected contact.
+    \end{column}
+  \end{columns}
+\end{frame}
+
 \begin{frame}{Matched trial completion}
   \begin{table}
     \centering
@@ -120,7 +138,7 @@
     \item Three margin flights stopped with no safe route. The local UAV in
       the wide scene was still moving at the 35 s limit.
     \item In the open scene, all flights took 9.75 simulated seconds. Median
-      planner-call host time was 0.96 s for local and 40.14 to 44.65 s
+      planning time per UAV in the original comparison was 0.96 s for local and 40.14 to 44.65 s
       for sharing.
   \end{itemize}
 \end{frame}

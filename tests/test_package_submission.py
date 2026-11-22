@@ -43,6 +43,7 @@ class PackageSubmissionTests(unittest.TestCase):
         self.assertIn("tasks.md", members)
         self.assertIn("run_project.py", members)
         self.assertIn("article/main.pdf", members)
+        self.assertNotIn("presentation/main.pdf", members)
         self.assertIn("scripts/package_submission.py", members)
         self.assertIn("tests/test_package_submission.py", members)
         self.assertIn("scenes/prototype.ttt", members)
@@ -50,6 +51,21 @@ class PackageSubmissionTests(unittest.TestCase):
             not name.startswith(("results/", ".runtime/", ".venv/", ".git/"))
             for name in members
         ))
+
+    def test_optional_presentation_is_validated_and_included(self) -> None:
+        """Package the selected slide PDF under its stable archive path.
+
+        @author Gustavo Ferreira Dias
+        @date Nov 22, 2026
+        @brief Check optional slide selection and reject non-PDF input.
+        @param self - test case
+        """
+        pdf = REPOSITORY_ROOT / "docs" / "proposal.pdf"
+        scenes = [REPOSITORY_ROOT / "scenes" / "prototype.ttt"]
+        members = PACKAGE.package_members(pdf, scenes, presentation_pdf=pdf)
+        self.assertEqual(members["presentation/main.pdf"], pdf)
+        with self.assertRaises(ValueError):
+            PACKAGE.package_members(pdf, scenes, REPOSITORY_ROOT / "README.md")
 
     def test_missing_article_and_final_scene_are_rejected(self) -> None:
         """Require final artifacts before creating a ZIP.

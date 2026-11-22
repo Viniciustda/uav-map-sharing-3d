@@ -52,7 +52,9 @@ def checked_file(path: Path, suffix: str | None = None) -> Path:
     return resolved
 
 
-def package_members(article_pdf: Path, final_scenes: list[Path]) -> dict[str, Path]:
+def package_members(
+    article_pdf: Path, final_scenes: list[Path], presentation_pdf: Path | None = None,
+) -> dict[str, Path]:
     """List only the source, documentation and explicit final artifacts.
 
     @author Vinicius Trindade
@@ -60,6 +62,7 @@ def package_members(article_pdf: Path, final_scenes: list[Path]) -> dict[str, Pa
     @brief Build a whitelist without generated results or local environments.
     @param article_pdf - compiled final article PDF inside the repository
     @param final_scenes - exported scene files selected for submission
+    @param presentation_pdf - optional compiled seminar slides
     @return archive paths mapped to validated source paths
     """
     if not final_scenes:
@@ -96,16 +99,21 @@ def package_members(article_pdf: Path, final_scenes: list[Path]) -> dict[str, Pa
             if candidate.suffix.lower() in (".png", ".pdf", ".svg"):
                 source = checked_file(candidate)
                 members[str(candidate.relative_to(REPOSITORY_ROOT))] = source
-    selected_pdf = checked_file(article_pdf, ".pdf")
-    with selected_pdf.open("rb") as article_file:
-        if article_file.read(5) != b"%PDF-":
-            raise ValueError("the selected article is not a PDF")
-    members["article/main.pdf"] = selected_pdf
+    documents = {"article": article_pdf}
+    if presentation_pdf is not None:
+        documents["presentation"] = presentation_pdf
+    for name, document in documents.items():
+        selected_pdf = checked_file(document, ".pdf")
+        with selected_pdf.open("rb") as stream:
+            if stream.read(5) != b"%PDF-":
+                raise ValueError(f"the selected {name} is not a PDF")
+        members[f"{name}/main.pdf"] = selected_pdf
     return members
 
 
 def create_package(
     article_pdf: Path, final_scenes: list[Path], output: Path = DEFAULT_OUTPUT,
+    presentation_pdf: Path | None = None,
 ) -> Path:
     """Write an exclusive ZIP after validating every input path.
 
@@ -115,6 +123,7 @@ def create_package(
     @param article_pdf - compiled final article PDF
     @param final_scenes - explicitly chosen exported CoppeliaSim scenes
     @param output - new ZIP path inside the repository results directory
+    @param presentation_pdf - optional compiled seminar slides
     @return path of the completed submission archive
     """
     destination = output.resolve()
@@ -122,7 +131,7 @@ def create_package(
         raise ValueError("the ZIP must be saved inside repository results/")
     if destination.exists():
         raise FileExistsError(f"refusing to overwrite an existing ZIP: {destination}")
-    members = package_members(article_pdf, final_scenes)
+    members = package_members(article_pdf, final_scenes, presentation_pdf)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(destination, mode="x", compression=ZIP_DEFLATED) as archive:
         for name, source in sorted(members.items()):
@@ -143,12 +152,14 @@ def main() -> None:
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--article-pdf", type=Path, required=True)
+    parser.add_argument("--presentation-pdf", type=Path)
     parser.add_argument("--scene", type=Path, action="append", required=True)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     arguments = parser.parse_args()
     try:
         destination = create_package(
             arguments.article_pdf, arguments.scene, arguments.output,
+            presentation_pdf=arguments.presentation_pdf,
         )
     except (FileNotFoundError, FileExistsError, ValueError) as error:
         parser.error(str(error))

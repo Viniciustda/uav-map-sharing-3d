@@ -147,15 +147,7 @@ pdflatex -interaction=nonstopmode -halt-on-error \
   -output-directory=.runtime/article article/main.tex
 ```
 
-After compiling the final article and exporting the CoppeliaSim scenes used for the final runs, package the submission. Provide each exported final scene with a separate `--scene`. The script requires the article PDF and at least one final scene, writes `results/projeto-final-vinicius-gustavo.zip`, checks the ZIP for corruption, and refuses to overwrite an existing ZIP. It includes the README, Python program, dependencies, proposal, implementation notes, article and presentation sources, tests, task tracker, contributor rules, ignore rules, and scene files. Generated experiment results and the local environment are excluded.
-
-```bash
-python3 scripts/package_submission.py \
-  --article-pdf .runtime/article/main.pdf \
-  --scene scenes/<exported-final-scene>.ttt
-```
-
-Build the seminar slides with the same compiler. The output is written to the ignored `.runtime/presentation/` directory. The slides show completed kinematic trials and need the matched comparison before presentation.
+Build the seminar slides with the same compiler. The output is written to the ignored `.runtime/presentation/` directory. The slides include the historical strategy comparison, an initial occupancy slice from a short run and the trajectories from a complete occluded mission.
 
 ```bash
 mkdir -p .runtime/presentation
@@ -163,6 +155,15 @@ pdflatex -interaction=nonstopmode -halt-on-error \
   -output-directory=.runtime/presentation presentation/main.tex
 pdflatex -interaction=nonstopmode -halt-on-error \
   -output-directory=.runtime/presentation presentation/main.tex
+```
+
+After compiling the article and slides and exporting the CoppeliaSim scenes used for the final runs, package the submission. The optional `--presentation-pdf` adds the compiled slides as `presentation/main.pdf`. Provide each exported final scene with a separate `--scene`. The script requires the article PDF and at least one final scene, writes `results/projeto-final-vinicius-gustavo.zip`, checks the ZIP for corruption, and refuses to overwrite an existing ZIP. It includes the README, Python program, dependencies, proposal, implementation notes, article and presentation sources, tests, task tracker, contributor rules, ignore rules, and scene files. Generated experiment results and the local environment are excluded.
+
+```bash
+python3 scripts/package_submission.py \
+  --article-pdf .runtime/article/main.pdf \
+  --presentation-pdf .runtime/presentation/main.pdf \
+  --scene scenes/navigation_occluded.ttt
 ```
 
 To run the saved three-drone scene manually, start the simulator from the repository root in one terminal. Use `-h` to run without the graphical interface, or omit it to see the drones.
