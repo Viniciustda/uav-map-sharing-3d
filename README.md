@@ -10,6 +10,10 @@ This repository studies navigation with three UAVs in an initially unknown 3D en
 
 Contributors: Vinicius Trindade Dias Abel (2020007112) and Gustavo Ferreira Dias (2017068270).
 
+## Two-drone RGB photogrammetry
+
+The photogrammetry experiment uses perspective RGB vision sensors and reconstructs the same photographs with image-only, exact and perturbed camera poses. See [setup, comparison protocol and results](docs/photogrammetry.md).
+
 ## Repository structure
 
 - `run_project.py` starts the default three-UAV flight from one Python command and forwards optional settings.

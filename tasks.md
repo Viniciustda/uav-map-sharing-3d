@@ -77,3 +77,8 @@ The first unchecked task is the next step. Check a task only after its result ha
 - [x] Run the default occluded mission with `python3 run_project.py`. All three UAVs arrived at 23.05 simulated seconds, each traveled 3.426 m with one stop and received two peer maps. No contact was detected. The recorded traces reproduced the reported distances.
 - [x] Render the default trial's recorded trajectories with `scripts/metrics/trajectories.py`. The SVG and PNG are beside `results/swarm_navigation.json`.
 - [x] Verify direct desktop startup with `python3 run_project.py --native --drone-count 1 --maximum-time 1 --output results/native-startup-smoke.json`. The UAV traveled 0.065 m in one simulated second, recorded 7,712 LiDAR points and detected no contact.
+
+## Two-UAV photogrammetry
+
+- [x] Capture overlapping calibrated RGB images of three static blocks. The two-UAV simulator run recorded eight images per vehicle at 640 × 480.
+- [x] Compare image-only, exact and perturbed camera poses with the same COLMAP matches on CPU. All modes registered 16 images and exported colored PLY files. The measured geometry and coverage are in `docs/photogrammetry.md`.

@@ -1,0 +1,437 @@
+{
+  "dataset": "/home/gustavo/.codex/worktrees/fotogrametria/uav-map-sharing-3d/results/photogrammetry/survey-3a2cef6t/dataset.json",
+  "pycolmap_version": "4.0.2",
+  "input_images": 16,
+  "threads": 1,
+  "seed": 0,
+  "translation_error_m": 0.05,
+  "rotation_error_deg": 2.0,
+  "surface_spacing_m": 0.1,
+  "surface_tolerance_m": 0.1,
+  "alignment": {
+    "control_images": [
+      "images/uav1_000.png",
+      "images/uav1_002.png",
+      "images/uav1_004.png",
+      "images/uav1_006.png",
+      "images/uav2_000.png",
+      "images/uav2_002.png",
+      "images/uav2_004.png",
+      "images/uav2_006.png"
+    ],
+    "holdout_images": [
+      "images/uav1_001.png",
+      "images/uav1_003.png",
+      "images/uav1_005.png",
+      "images/uav1_007.png",
+      "images/uav2_001.png",
+      "images/uav2_003.png",
+      "images/uav2_005.png",
+      "images/uav2_007.png"
+    ],
+    "meters_per_sfm_unit": 0.3102822163077474,
+    "rotation": [
+      [
+        0.9955019691882235,
+        0.026409814094429124,
+        -0.090985444230748
+      ],
+      [
+        0.09142330370874101,
+        -0.5197022277003936,
+        0.8494418014568313
+      ],
+      [
+        -0.024851737994517765,
+        -0.8539391759620507,
+        -0.519779063522095
+      ]
+    ],
+    "translation_m": [
+      0.22454629434532775,
+      -2.329323412601302,
+      1.7429470940003458
+    ]
+  },
+  "database": "matches-d9ee4fe0f3e3489115c762139f779315790a8e7680a191c0cb511c2b2549df8f.db",
+  "models": {
+    "images_only": {
+      "registered_images": 16,
+      "points": 4194,
+      "observations": 26116,
+      "mean_track_length": 6.226990939437291,
+      "mean_reprojection_error_px": 0.331247115921384,
+      "camera_metrics": {
+        "evaluation_images": [
+          "images/uav1_001.png",
+          "images/uav1_003.png",
+          "images/uav1_005.png",
+          "images/uav1_007.png",
+          "images/uav2_001.png",
+          "images/uav2_003.png",
+          "images/uav2_005.png",
+          "images/uav2_007.png"
+        ],
+        "center_rmse_m": 0.001014850662230221,
+        "orientation_rmse_deg": 0.09029397576371803,
+        "median_absolute_relative_baseline_error": 0.0004930753670844834
+      },
+      "surface_metrics": {
+        "median_point_to_surface_m": 0.0032432580901020913,
+        "p90_point_to_surface_m": 0.012032758712444698,
+        "points_within_tolerance_fraction": 0.9945159752026704,
+        "reference_area_covered_fraction": 0.7279985389669842,
+        "surfaces": [
+          {
+            "name": "ground",
+            "samples": 1292,
+            "area_m2": 12.92,
+            "covered_fraction": 0.7546439628482973
+          },
+          {
+            "name": "block1_top",
+            "samples": 36,
+            "area_m2": 0.2703000000000001,
+            "covered_fraction": 0.9166666666666666
+          },
+          {
+            "name": "block1_front",
+            "samples": 36,
+            "area_m2": 0.2703000000000001,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block1_back",
+            "samples": 36,
+            "area_m2": 0.2703000000000001,
+            "covered_fraction": 0.16666666666666666
+          },
+          {
+            "name": "block1_right",
+            "samples": 36,
+            "area_m2": 0.28090000000000004,
+            "covered_fraction": 0.9444444444444444
+          },
+          {
+            "name": "block1_left",
+            "samples": 36,
+            "area_m2": 0.28090000000000004,
+            "covered_fraction": 0.3888888888888889
+          },
+          {
+            "name": "block2_top",
+            "samples": 30,
+            "area_m2": 0.242,
+            "covered_fraction": 0.9
+          },
+          {
+            "name": "block2_front",
+            "samples": 54,
+            "area_m2": 0.44550000000000006,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block2_back",
+            "samples": 54,
+            "area_m2": 0.44550000000000006,
+            "covered_fraction": 0.2037037037037037
+          },
+          {
+            "name": "block2_right",
+            "samples": 45,
+            "area_m2": 0.3564,
+            "covered_fraction": 0.4444444444444444
+          },
+          {
+            "name": "block2_left",
+            "samples": 45,
+            "area_m2": 0.3564,
+            "covered_fraction": 0.4222222222222222
+          },
+          {
+            "name": "block3_top",
+            "samples": 36,
+            "area_m2": 0.2912,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block3_front",
+            "samples": 24,
+            "area_m2": 0.22400000000000003,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block3_back",
+            "samples": 24,
+            "area_m2": 0.22400000000000003,
+            "covered_fraction": 0.20833333333333334
+          },
+          {
+            "name": "block3_right",
+            "samples": 24,
+            "area_m2": 0.20800000000000002,
+            "covered_fraction": 0.5833333333333334
+          },
+          {
+            "name": "block3_left",
+            "samples": 24,
+            "area_m2": 0.20800000000000002,
+            "covered_fraction": 0.75
+          }
+        ]
+      }
+    },
+    "exact_poses": {
+      "registered_images": 16,
+      "points": 4197,
+      "observations": 26091,
+      "mean_track_length": 6.216583273766976,
+      "mean_reprojection_error_px": 0.3345575603350881,
+      "camera_metrics": {
+        "evaluation_images": [
+          "images/uav1_001.png",
+          "images/uav1_003.png",
+          "images/uav1_005.png",
+          "images/uav1_007.png",
+          "images/uav2_001.png",
+          "images/uav2_003.png",
+          "images/uav2_005.png",
+          "images/uav2_007.png"
+        ],
+        "center_rmse_m": 1.0683643486849865e-15,
+        "orientation_rmse_deg": 1.1202421878874679e-14,
+        "median_absolute_relative_baseline_error": 2.7755575615628914e-16
+      },
+      "surface_metrics": {
+        "median_point_to_surface_m": 0.0026150481865008235,
+        "p90_point_to_surface_m": 0.011189226893359704,
+        "points_within_tolerance_fraction": 0.9923755063140338,
+        "reference_area_covered_fraction": 0.7254087712095543,
+        "surfaces": [
+          {
+            "name": "ground",
+            "samples": 1292,
+            "area_m2": 12.92,
+            "covered_fraction": 0.7530959752321982
+          },
+          {
+            "name": "block1_top",
+            "samples": 36,
+            "area_m2": 0.2703000000000001,
+            "covered_fraction": 0.9166666666666666
+          },
+          {
+            "name": "block1_front",
+            "samples": 36,
+            "area_m2": 0.2703000000000001,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block1_back",
+            "samples": 36,
+            "area_m2": 0.2703000000000001,
+            "covered_fraction": 0.16666666666666666
+          },
+          {
+            "name": "block1_right",
+            "samples": 36,
+            "area_m2": 0.28090000000000004,
+            "covered_fraction": 0.9444444444444444
+          },
+          {
+            "name": "block1_left",
+            "samples": 36,
+            "area_m2": 0.28090000000000004,
+            "covered_fraction": 0.3888888888888889
+          },
+          {
+            "name": "block2_top",
+            "samples": 30,
+            "area_m2": 0.242,
+            "covered_fraction": 0.9666666666666667
+          },
+          {
+            "name": "block2_front",
+            "samples": 54,
+            "area_m2": 0.44550000000000006,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block2_back",
+            "samples": 54,
+            "area_m2": 0.44550000000000006,
+            "covered_fraction": 0.12962962962962962
+          },
+          {
+            "name": "block2_right",
+            "samples": 45,
+            "area_m2": 0.3564,
+            "covered_fraction": 0.4666666666666667
+          },
+          {
+            "name": "block2_left",
+            "samples": 45,
+            "area_m2": 0.3564,
+            "covered_fraction": 0.37777777777777777
+          },
+          {
+            "name": "block3_top",
+            "samples": 36,
+            "area_m2": 0.2912,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block3_front",
+            "samples": 24,
+            "area_m2": 0.22400000000000003,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block3_back",
+            "samples": 24,
+            "area_m2": 0.22400000000000003,
+            "covered_fraction": 0.20833333333333334
+          },
+          {
+            "name": "block3_right",
+            "samples": 24,
+            "area_m2": 0.20800000000000002,
+            "covered_fraction": 0.5833333333333334
+          },
+          {
+            "name": "block3_left",
+            "samples": 24,
+            "area_m2": 0.20800000000000002,
+            "covered_fraction": 0.75
+          }
+        ]
+      }
+    },
+    "noisy_poses": {
+      "registered_images": 16,
+      "points": 2505,
+      "observations": 5278,
+      "mean_track_length": 2.106986027944112,
+      "mean_reprojection_error_px": 1.7345384965852841,
+      "camera_metrics": {
+        "evaluation_images": [
+          "images/uav1_001.png",
+          "images/uav1_003.png",
+          "images/uav1_005.png",
+          "images/uav1_007.png",
+          "images/uav2_001.png",
+          "images/uav2_003.png",
+          "images/uav2_005.png",
+          "images/uav2_007.png"
+        ],
+        "center_rmse_m": 0.05000000000000033,
+        "orientation_rmse_deg": 1.9999999999999998,
+        "median_absolute_relative_baseline_error": 0.02742378422523789
+      },
+      "surface_metrics": {
+        "median_point_to_surface_m": 0.21498175987724488,
+        "p90_point_to_surface_m": 0.7660895164327467,
+        "points_within_tolerance_fraction": 0.293812375249501,
+        "reference_area_covered_fraction": 0.361197558777024,
+        "surfaces": [
+          {
+            "name": "ground",
+            "samples": 1292,
+            "area_m2": 12.92,
+            "covered_fraction": 0.27786377708978327
+          },
+          {
+            "name": "block1_top",
+            "samples": 36,
+            "area_m2": 0.2703000000000001,
+            "covered_fraction": 0.3333333333333333
+          },
+          {
+            "name": "block1_front",
+            "samples": 36,
+            "area_m2": 0.2703000000000001,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block1_back",
+            "samples": 36,
+            "area_m2": 0.2703000000000001,
+            "covered_fraction": 0.4166666666666667
+          },
+          {
+            "name": "block1_right",
+            "samples": 36,
+            "area_m2": 0.28090000000000004,
+            "covered_fraction": 0.6388888888888888
+          },
+          {
+            "name": "block1_left",
+            "samples": 36,
+            "area_m2": 0.28090000000000004,
+            "covered_fraction": 0.6111111111111112
+          },
+          {
+            "name": "block2_top",
+            "samples": 30,
+            "area_m2": 0.242,
+            "covered_fraction": 0.6333333333333333
+          },
+          {
+            "name": "block2_front",
+            "samples": 54,
+            "area_m2": 0.44550000000000006,
+            "covered_fraction": 0.9814814814814815
+          },
+          {
+            "name": "block2_back",
+            "samples": 54,
+            "area_m2": 0.44550000000000006,
+            "covered_fraction": 0.25925925925925924
+          },
+          {
+            "name": "block2_right",
+            "samples": 45,
+            "area_m2": 0.3564,
+            "covered_fraction": 0.5777777777777777
+          },
+          {
+            "name": "block2_left",
+            "samples": 45,
+            "area_m2": 0.3564,
+            "covered_fraction": 0.8888888888888888
+          },
+          {
+            "name": "block3_top",
+            "samples": 36,
+            "area_m2": 0.2912,
+            "covered_fraction": 0.6944444444444444
+          },
+          {
+            "name": "block3_front",
+            "samples": 24,
+            "area_m2": 0.22400000000000003,
+            "covered_fraction": 1.0
+          },
+          {
+            "name": "block3_back",
+            "samples": 24,
+            "area_m2": 0.22400000000000003,
+            "covered_fraction": 0.25
+          },
+          {
+            "name": "block3_right",
+            "samples": 24,
+            "area_m2": 0.20800000000000002,
+            "covered_fraction": 0.4583333333333333
+          },
+          {
+            "name": "block3_left",
+            "samples": 24,
+            "area_m2": 0.20800000000000002,
+            "covered_fraction": 0.125
+          }
+        ]
+      }
+    }
+  }
+}

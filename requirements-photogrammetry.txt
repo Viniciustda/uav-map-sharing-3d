@@ -1,0 +1,8 @@
+# Author: Gustavo Ferreira Dias
+# Date: Nov 22, 2026
+# Purpose: Pin the CPU reconstruction and RGB capture environment.
+-r requirements.txt
+numpy==2.3.5
+Pillow==12.3.0
+pycolmap==4.0.2
+scipy==1.16.3
