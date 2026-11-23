@@ -51,8 +51,8 @@
   \end{tikzpicture}
   \vspace{5mm}
 
-  Each UAV has its own sensor, map and target. Current completed trials use
-      fixed-attitude kinematic motion and exact simulator pose.
+  Each UAV has its own sensor, map and target. The trials use fixed-attitude
+  kinematic motion and exact simulator pose.
 \end{frame}
 
 \begin{frame}{Navigation method}
@@ -108,7 +108,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Matched trial completion}
+\begin{frame}{Arrivals in the original comparison}
   \begin{table}
     \centering
     \small
@@ -122,37 +122,35 @@
       Occluded, zero error & 3/3 & 3/3 & 2/3 & 3/3 \\
       Occluded, wide & 2/3 & 3/3 & 3/3 & 3/3 \\
       Occluded, offset & 3/3 & 3/3 & 3/3 & 3/3 \\
+      \midrule
+      Total & 17/18 & 18/18 & 16/18 & 17/18 \\
       \bottomrule
     \end{tabular}
   \end{table}
   \vspace{2mm}
-  Twenty-four trials, 72 UAV flights, 68 arrivals and no detected contact.
-  One deterministic run per strategy and condition.
+  The original study summary reports 68 arrivals in 72 UAV missions across
+  24 trials, with no reported contact. The original trial logs are unavailable.
 \end{frame}
 
-\begin{frame}{Time, distance and four incomplete flights}
+\begin{frame}{Recorded occluded mission}
   \begin{itemize}
-    \item In the wide scene, local reached 2/3 goals. The sharing strategies
-      reached 3/3. Successful-flight median time was 28.45 s for local and
-      21.60 s for sharing. The failed local flight is excluded from that median.
-    \item Three margin flights stopped with no safe route. The local UAV in
-      the wide scene was still moving at the 35 s limit.
-    \item In the open scene, all flights took 9.75 simulated seconds. Median
-      planning time per UAV in the original comparison was 0.96 s for local and 40.14 to 44.65 s
-      for sharing.
+    \item Direct sharing with zero injected alignment error.
+    \item All three UAVs arrived at 23.05 simulated seconds.
+    \item Each traveled 3.426 m, stopped once and received maps from both peers.
+    \item The simulator detected no contact.
   \end{itemize}
 \end{frame}
 
 \begin{frame}{Interpretation and limits}
   \begin{itemize}
-    \item Fixed and adaptive produced the same flight outcomes in all five
-      conditions with injected error. At zero error, adaptive reached 3/3
-      goals and fixed reached 2/3.
+    \item The original summary gives the same arrival counts for fixed and
+      adaptive clearance in all five conditions with injected error. At zero
+      error, adaptive reached 3/3 goals and fixed reached 2/3.
     \item Exact simulator pose is used. Localization error is injected only into received maps.
     \item Fixed-attitude kinematic flight does not validate stock drone dynamics.
     \item Emergency holds can stop instantly. Peer reservations can deadlock opposing routes.
-    \item Three UAVs in one run are correlated. One run per condition does not
-      support statistical reliability or a general advantage.
+    \item UAV outcomes within a trial can be correlated. One run per strategy
+      and condition provides a descriptive comparison.
   \end{itemize}
 \end{frame}
 
@@ -165,6 +163,8 @@
       \emph{CIRA}, 1997.
     \item Florence et al. NanoMap: Fast, Uncertainty-Aware Proximity Queries
       with Lazy Search Over Local 3D Data. \emph{ICRA}, 2018.
+    \item Hart, Nilsson, and Raphael. A Formal Basis for the Heuristic
+      Determination of Minimum Cost Paths. \emph{IEEE TSSC}, 1968.
   \end{itemize}
 \end{frame}
 \end{document}

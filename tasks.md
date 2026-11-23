@@ -59,8 +59,9 @@ The first unchecked task is the next step. Check a task only after its result ha
 - [x] Update the README with exact setup and run commands and descriptions of all code files. Verified: `python3 run_project.py --drone-count 1 --maximum-time 1 --run-timeout 120` opened the simulator and saved a one-UAV result after one simulated second. The README lists the launcher, source modules, and setup commands.
 - [x] Preserve route decisions during long diagnostic runs without charging file writes to planning time. Verified: a two-second one-UAV CoppeliaSim run saved one JSONL decision matching the final result, and all 48 code tests passed. A timed-out runner now preserves the original timeout error for the owning session to clean up.
 - [x] Verify that a clean checkout can run the scenes and Python program. An archive of commit `aefb8d5` with a newly installed virtual environment completed `python3 run_project.py --native --drone-count 1 --maximum-time 1 --run-timeout 150`. It created the scene, recorded 7,712 points, moved 0.065 m and finished at the requested limit without contact.
-- [ ] Prepare the final article and presentation from the measured results. Both sources include the original six-condition comparison. The slide deck also shows the measured local demonstration. The original manifest and trial files are needed to independently verify the historical measurements.
-- [ ] Package the README, CoppeliaSim scenes, Python source, and article as required by the course handout.
+- [x] Finalize the article and seminar materials. The article and presentation identify the original six-condition arrival summary and report the trace-backed occluded mission separately. The article and static Beamer slides compile from their LaTeX sources.
+- [x] Prepare an editable PowerPoint and three synchronized MP4s. The slides embed a CoppeliaSim camera replay and 2D and 3D views of the recorded mission. The MP4s decode independently, and the slides retain their poster images in the static preview.
+- [x] Assemble and verify the course submission archive with the README, Python source, CoppeliaSim scenes, article, presentation, and the two JSON records cited in the article.
 
 
 ## Kinematic navigation verification, Nov 20

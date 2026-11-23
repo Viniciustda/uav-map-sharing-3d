@@ -15,8 +15,8 @@ Contributors: Vinicius Trindade Dias Abel (2020007112) and Gustavo Ferreira Dias
 - `run_project.py` starts the default three-UAV flight from one Python command and forwards optional settings.
 - `docs/proposal.pdf` is the course proposal.
 - `docs/implementation.md` records the mapping method, parameter origins, and current limits.
-- `article/main.tex` is the two-column article source.
-- `presentation/main.tex` is the eight-slide seminar source.
+- `article/main.tex` is the two-column article source. Its figures come from `presentation/figures/`.
+- `presentation/main.tex` is the static Beamer seminar source.
 - `scenes/prototype.ttt` has one Quadcopter, one VPL-16, and one obstacle.
 - `scenes/swarm_3.ttt` has three independent Quadcopters, sensors, targets, and obstacles.
 - `scripts/create_prototype_scene.py` builds the one-UAV scene from installed models.
@@ -137,7 +137,7 @@ After a batch finishes, generate the five metrics with one command. Each metric 
 .venv/bin/python scripts/metrics/0_run_all.py results/experiments/manifest.json
 ```
 
-Build the article PDF with the installed LaTeX compiler. The PDF is written to the ignored `.runtime/article/` directory.
+Build the article PDF from the repository root with the installed LaTeX compiler. The PDF is written to the ignored `.runtime/article/` directory. The paper distinguishes the recorded occluded demonstration from the historical arrival summary. The default launcher reproduces the demonstration configuration, and the evaluation runner implements the full comparison protocol.
 
 ```bash
 mkdir -p .runtime/article
@@ -147,7 +147,7 @@ pdflatex -interaction=nonstopmode -halt-on-error \
   -output-directory=.runtime/article article/main.tex
 ```
 
-Build the seminar slides with the same compiler. The output is written to the ignored `.runtime/presentation/` directory. The slides include the historical strategy comparison, an initial occupancy slice from a short run and the trajectories from a complete occluded mission.
+Build the static seminar slides with the same compiler. The output is written to the ignored `.runtime/presentation/` directory. The slides include the historical arrival comparison, an initial occupancy slice from a separate short run, and the trajectories from a complete occluded mission.
 
 ```bash
 mkdir -p .runtime/presentation
