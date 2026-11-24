@@ -13,8 +13,12 @@ from pathlib import Path
 
 from coppeliasim_zmqremoteapi_client import RemoteAPIClient
 
+from uav_map_sharing import exploration_course
 from uav_map_sharing.flight_control import configure_kinematic_model
 from uav_map_sharing.lidar_scan import configure_range_sensor, configure_sensor_frequency
+
+
+SCENARIOS = ("open", "occluded", "multi_height", exploration_course.SCENARIO)
 
 
 def create_scene(
@@ -34,7 +38,7 @@ def create_scene(
     @param coppelia_root - root of the installed simulator
     @param output - saved scene path inside this repository
     @param drone_count - number of independent quadcopters
-    @param scenario - open, occluded or multi-height obstacle layout
+    @param scenario - open, occluded, multi-height or exploration layout
     @param obstacle_width_widths - obstacle lateral size in drone widths
     @param lateral_start_offset_widths - lateral start offset from each lane
     @param motion_model - stock dynamics or fixed-attitude kinematic motion
@@ -53,8 +57,11 @@ def create_scene(
         raise ValueError("voxel resolution must be finite and positive")
     if not isfinite(sensor_range_widths) or sensor_range_widths <= 0:
         raise ValueError("sensor range must be finite and positive")
-    if scenario not in ("open", "occluded", "multi_height"):
+    if scenario not in SCENARIOS:
         raise ValueError("unknown scene scenario")
+    if (scenario == exploration_course.SCENARIO
+            and drone_count != exploration_course.DRONE_COUNT):
+        raise ValueError("the exploration course requires three UAVs")
     if not 0 < obstacle_width_widths < 4:
         raise ValueError("obstacle width must leave a positive geometric gap")
     if (not isfinite(lateral_start_offset_widths)
@@ -116,7 +123,7 @@ def create_scene(
                 sensor_range_widths * drone_width,
             )
 
-        if scenario != "open":
+        if scenario in ("occluded", "multi_height"):
             height_widths = (
                 2 if scenario == "occluded" else 1 + drone_index % 3
             )
@@ -131,6 +138,16 @@ def create_scene(
                 obstacle, [3 * drone_width, lane_center, height / 2]
             )
 
+    course_obstacles = []
+    if scenario == exploration_course.SCENARIO:
+        course_obstacles = exploration_course.geometry(drone_width)
+        for obstacle in course_obstacles:
+            handle = sim.createPrimitiveShape(
+                sim.primitiveshape_cuboid, obstacle["size"],
+            )
+            sim.setObjectAlias(handle, obstacle["name"])
+            sim.setObjectPosition(handle, obstacle["center"])
+
     scene_bytes = sim.saveScene()
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(scene_bytes)
@@ -144,6 +161,7 @@ def create_scene(
         "obstacle_width_widths": obstacle_width_widths,
         "lateral_start_offset_widths": lateral_start_offset_widths,
         "obstacle_heights_widths": obstacle_heights_widths,
+        **({"obstacles": course_obstacles} if course_obstacles else {}),
     }
 
 
@@ -163,7 +181,7 @@ def main() -> None:
     parser.add_argument("--sensor-range-widths", type=float, default=10.0)
     parser.add_argument("--voxel-resolution", type=float)
     parser.add_argument("--lidar-frequency", type=float, default=5.0)
-    parser.add_argument("--scenario", choices=("open", "occluded", "multi_height"),
+    parser.add_argument("--scenario", choices=SCENARIOS,
                         default="occluded")
     parser.add_argument("--obstacle-width-widths", type=float, default=1.0)
     parser.add_argument("--lateral-start-offset-widths", type=float,

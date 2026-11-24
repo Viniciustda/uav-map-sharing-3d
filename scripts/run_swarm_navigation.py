@@ -17,7 +17,8 @@ from time import perf_counter
 
 from coppeliasim_zmqremoteapi_client import RemoteAPIClient
 
-from create_swarm_scene import create_scene
+from create_swarm_scene import SCENARIOS, create_scene
+from uav_map_sharing import exploration_course
 from uav_map_sharing.coppelia_sensor import read_world_scan
 from uav_map_sharing.flight_control import body_position, command_reference
 from uav_map_sharing.lidar_scan import RangeScanReader
@@ -28,6 +29,7 @@ from run_navigation import (
 from uav_map_sharing.map_sharing import (
     AlignmentError, MapSnapshot, SharedMapStore, Strategy,
 )
+from uav_map_sharing.map_events import MapEventRecorder
 from uav_map_sharing.motion_profile import (
     has_stopped_forward, is_settled, position_reference,
 )
@@ -87,6 +89,7 @@ class DroneState:
     safety_events: list[dict] = field(default_factory=list)
     planning_events: list[dict] = field(default_factory=list)
     planning_events_output: Path | None = None
+    record_peer_evidence: bool = False
     trace: list[dict] = field(default_factory=list)
     reference_handle: int | None = None
     reference_offset: Point3D = (0.0, 0.0, 0.0)
@@ -131,7 +134,9 @@ def _observe_static(sim: object, state: DroneState,
 
 
 def _exchange(states: list[DroneState], version: int,
-              alignment: AlignmentError) -> None:
+              alignment: AlignmentError,
+              recorder: MapEventRecorder | None = None,
+              seconds: float = 0.0) -> None:
     """Publish one current local-map snapshot to every other UAV.
 
     @author Vinicius Trindade
@@ -140,6 +145,8 @@ def _exchange(states: list[DroneState], version: int,
     @param states - all participating UAVs
     @param version - increasing snapshot version
     @param alignment - actual received-map offset and declared bounds
+    @param recorder - optional map event writer
+    @param seconds - elapsed simulation time at the exchange
     """
     snapshots = [
         MapSnapshot.from_map(
@@ -151,6 +158,8 @@ def _exchange(states: list[DroneState], version: int,
         for snapshot in snapshots:
             if snapshot.source_id != state.identifier:
                 state.store.receive(snapshot, alignment)
+    if recorder is not None:
+        recorder.record(seconds, snapshots, [state.store for state in states])
 
 
 def _plan(state: DroneState, planning_map: VoxelMap,
@@ -202,6 +211,21 @@ def _plan(state: DroneState, planning_map: VoxelMap,
         "occupied_voxels": len(planning_map.occupied_cells),
         "stops": state.stops,
     }
+    if state.record_peer_evidence:
+        local = state.store.local_map
+        route_cells = {
+            planning_map.cell_at(point) for point in (route or [])[1:]
+        }
+        event["peer_free_route_voxels"] = len(
+            (route_cells & planning_map.free_cells).difference(
+                local.free_cells, local.occupied_cells,
+            )
+        )
+        event["peer_occupied_voxels"] = len(
+            planning_map.occupied_cells.difference(
+                local.free_cells, local.occupied_cells,
+            )
+        )
     state.planning_events.append(event)
     if route is None:
         return deque()
@@ -586,6 +610,7 @@ def run(
     planning_events_output: Path | None = None,
     motion_model: str = "dynamic",
     sensor_range_widths: float = 10.0,
+    map_events_output: Path | None = None,
 ) -> dict:
     """Fly all UAVs in synchronized simulation steps.
 
@@ -610,6 +635,7 @@ def run(
     @param planning_events_output - optional incremental route record
     @param motion_model - stock dynamics or fixed-attitude kinematic motion
     @param sensor_range_widths - radial integration horizon in measured UAV widths
+    @param map_events_output - optional occupancy and snapshot receipt log
     @return per-UAV mission status and trajectory measurements
     """
     values = (resolution, lidar_frequency, maximum_time, arrival_radius,
@@ -619,6 +645,9 @@ def run(
     if drone_count < 1 or any(not isfinite(value) or value <= 0
                               for value in values):
         raise ValueError("count and positive parameters must be valid")
+    if (scenario == exploration_course.SCENARIO
+            and drone_count != exploration_course.DRONE_COUNT):
+        raise ValueError("the exploration course requires three UAVs")
     if any(not isfinite(value) or value < 0 for value in (
         tracking_margin, fixed_margin,
     )):
@@ -626,6 +655,13 @@ def run(
     if (not isfinite(lateral_start_offset_widths)
             or abs(lateral_start_offset_widths) >= 2):
         raise ValueError("start offset must remain within half a lane spacing")
+    if map_events_output is not None:
+        map_events_output = map_events_output.resolve()
+        if not map_events_output.is_relative_to(REPOSITORY_ROOT / "results"):
+            raise ValueError("map events must be inside results/")
+        if (planning_events_output is not None
+                and map_events_output == planning_events_output.resolve()):
+            raise ValueError("map and planning events require separate files")
     if planning_events_output is not None:
         planning_events_output = planning_events_output.resolve()
         if not planning_events_output.is_relative_to(
@@ -635,6 +671,10 @@ def run(
         planning_events_output.parent.mkdir(parents=True, exist_ok=True)
         with planning_events_output.open("x"):
             pass
+    recorder = (
+        MapEventRecorder(map_events_output)
+        if map_events_output is not None else None
+    )
     client = RemoteAPIClient()
     sim = client.require("sim")
     drones = [sim.getObject(f"/uav_{index}")
@@ -643,10 +683,18 @@ def run(
                for drone in drones]
     sensors = [sim.getObject(f"/lidar_{index}")
                for index in range(1, drone_count + 1)]
-    obstacles = ([] if scenario == "open" else [
-        sim.getObject(f"/obstacle_{index}")
-        for index in range(1, drone_count + 1)
-    ])
+    if scenario == exploration_course.SCENARIO:
+        obstacle_names = [
+            exploration_course.obstacle_name(name)
+            for name, _, _ in exploration_course.OBSTACLES
+        ]
+    elif scenario == "open":
+        obstacle_names = []
+    else:
+        obstacle_names = [
+            f"obstacle_{index}" for index in range(1, drone_count + 1)
+        ]
+    obstacles = [sim.getObject(f"/{name}") for name in obstacle_names]
     floor = sim.getObject("/Floor")
     floor_top = (
         sim.getObjectPosition(floor, sim.handle_world)[2]
@@ -683,15 +731,21 @@ def run(
         parts = sim.createCollection(0)
         sim.addItemToCollection(parts, sim.handle_tree, drone, 0)
         local_map = VoxelMap(resolution)
+        goal = (position[0] + goal_distance_widths * width,
+                position[1] - lateral_start_offset_widths * width, position[2])
+        if scenario == exploration_course.SCENARIO:
+            goal = exploration_course.goal(
+                identifier, position, width, goal_distance_widths,
+                lateral_start_offset_widths,
+            )
         states.append(DroneState(
-            identifier, drone, target, sensor, parts,
-            (position[0] + goal_distance_widths * width,
-             position[1] - lateral_start_offset_widths * width, position[2]),
+            identifier, drone, target, sensor, parts, goal,
             radius, half_height, floor_top + half_height + tracking_margin,
             SharedMapStore(identifier, local_map), position,
             tuple(sim.getObjectPosition(target, sim.handle_world)),
         ))
         states[-1].planning_events_output = planning_events_output
+        states[-1].record_peer_evidence = recorder is not None
         states[-1].reference_handle = reference_handle
         states[-1].reference_offset = offset
         states[-1].body_half_height = original_half_height
@@ -722,7 +776,7 @@ def run(
                 if _collided(sim, state, obstacles, floor, states):
                     state.collision_seconds = 0.0
                     _finish(state, "collision", 0.0)
-        _exchange(states, 1, alignment)
+        _exchange(states, 1, alignment, recorder)
         for state in states:
             state.initial_position = state.position
         start_time = sim.getSimulationTime()
@@ -773,7 +827,10 @@ def run(
                         state, "collision", sim.getSimulationTime() - start_time
                     )
             if step_index % scan_steps == 0:
-                _exchange(states, 1 + step_index // scan_steps, alignment)
+                _exchange(
+                    states, 1 + step_index // scan_steps, alignment,
+                    recorder, step_index * dt,
+                )
         elapsed = sim.getSimulationTime() - start_time
         drones_result = []
         for state in states:
@@ -883,18 +940,22 @@ def main() -> None:
     parser.add_argument("--translation-bound", type=float, default=0.0)
     parser.add_argument("--yaw-bound", type=float, default=0.0)
     parser.add_argument("--goal-distance-widths", type=float, default=5)
-    parser.add_argument("--scenario", choices=("open", "occluded", "multi_height"),
+    parser.add_argument("--scenario", choices=SCENARIOS,
                         default="occluded")
     parser.add_argument("--obstacle-width-widths", type=float, default=1.0)
     parser.add_argument("--lateral-start-offset-widths", type=float,
                         default=0.0)
     parser.add_argument("--include-final-map", action="store_true")
     parser.add_argument("--planning-events-output", type=Path)
+    parser.add_argument("--map-events-output", type=Path)
     parser.add_argument("--output", type=Path,
                         default=Path("results/swarm_navigation.json"))
     arguments = parser.parse_args()
     if not 1 <= arguments.drone_count <= 6:
         parser.error("--drone-count must be between 1 and 6")
+    if (arguments.scenario == exploration_course.SCENARIO
+            and arguments.drone_count != exploration_course.DRONE_COUNT):
+        parser.error("--scenario exploration requires three UAVs")
     if (not isfinite(arguments.lateral_start_offset_widths)
             or abs(arguments.lateral_start_offset_widths) >= 2):
         parser.error("start offset must remain within half a lane spacing")
@@ -908,6 +969,13 @@ def main() -> None:
             parser.error("--planning-events-output must be inside results/")
         if events_output == output or events_output.exists():
             parser.error("--planning-events-output must be a new file")
+    map_output = arguments.map_events_output
+    if map_output is not None:
+        map_output = map_output.resolve()
+        if not map_output.is_relative_to(REPOSITORY_ROOT / "results"):
+            parser.error("--map-events-output must be inside results/")
+        if map_output in (output, events_output) or map_output.exists():
+            parser.error("--map-events-output must be a new file")
     alignment = AlignmentError(
         tuple(arguments.translation), arguments.yaw,
         arguments.translation_bound, arguments.yaw_bound,
@@ -917,9 +985,12 @@ def main() -> None:
         root, arguments.startup_timeout, arguments.run_timeout,
         native=arguments.native, headless=arguments.headless,
     ):
-        scene_path = REPOSITORY_ROOT / ".runtime" / (
-            f"swarm_navigation_{arguments.drone_count}.ttt"
+        scene_name = (
+            "exploration" if arguments.scenario == exploration_course.SCENARIO
+            else "navigation"
         )
+        scene_path = (REPOSITORY_ROOT / ".runtime"
+                      / f"swarm_{scene_name}_{arguments.drone_count}.ttt")
         scene = create_scene(
             root, scene_path, arguments.drone_count,
             arguments.scenario, arguments.obstacle_width_widths,
@@ -953,11 +1024,14 @@ def main() -> None:
             events_output,
             arguments.motion_model,
             arguments.sensor_range_widths,
+            map_output,
         )
         result["obstacle_width_widths"] = arguments.obstacle_width_widths
         result["sensor_range_meters"] = scene["sensor_range_meters"]
         result["lidar_frequency_hz"] = arguments.lidar_frequency
         result["obstacle_heights_widths"] = scene["obstacle_heights_widths"]
+        if "obstacles" in scene:
+            result["obstacles"] = scene["obstacles"]
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps({

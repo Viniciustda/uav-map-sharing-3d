@@ -78,3 +78,11 @@ The first unchecked task is the next step. Check a task only after its result ha
 - [x] Run the default occluded mission with `python3 run_project.py`. All three UAVs arrived at 23.05 simulated seconds, each traveled 3.426 m with one stop and received two peer maps. No contact was detected. The recorded traces reproduced the reported distances.
 - [x] Render the default trial's recorded trajectories with `scripts/metrics/trajectories.py`. The SVG and PNG are beside `results/swarm_navigation.json`.
 - [x] Verify direct desktop startup with `python3 run_project.py --native --drone-count 1 --maximum-time 1 --output results/native-startup-smoke.json`. The UAV traveled 0.065 m in one simulated second, recorded 7,712 LiDAR points and detected no contact.
+
+## Cooperative exploration demonstration, Nov 23
+
+- [x] Add an optional asymmetric course with 11 obstacles and three goal approaches. The demonstration goals lie 13 UAV widths ahead, beyond the 10-width LiDAR horizon, and the existing controller selects each route.
+- [x] Record the actual voxel changes and snapshot receipts at each scan exchange. Unit tests verify incremental reconstruction and count route voxels that the planning UAV knows only from peer maps. All 87 tests passed.
+- [x] Verify cooperative exploration in the valid 36-second observation window. All three UAVs selected distinct frontiers. The first UAV used 15 peer-only free voxels in its initial route. The team recorded 181 map exchanges, and its occupied evidence grew from 517 to 1,840 distinct voxels. The simulator reset before the mission outcome could be verified.
+- [x] Render synchronized CoppeliaSim, 2D, and 3D views at simulated-time speed. The map views show each recorded update and receipt. The camera replay uses the positions sampled at map exchanges.
+- [x] Designate the editable seminar deck with all three embedded exploration videos as the final presentation at `presentation/main.pptx`.

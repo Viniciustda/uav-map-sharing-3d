@@ -16,6 +16,7 @@ Contributors: Vinicius Trindade Dias Abel (2020007112) and Gustavo Ferreira Dias
 - `docs/proposal.pdf` is the course proposal.
 - `docs/implementation.md` records the mapping method, parameter origins, and current limits.
 - `article/main.tex` is the two-column article source. Its figures come from `presentation/figures/`.
+- `presentation/main.pptx` is the final editable seminar presentation with three embedded videos of the exploration demonstration.
 - `presentation/main.tex` is the static Beamer seminar source.
 - `scenes/prototype.ttt` has one Quadcopter, one VPL-16, and one obstacle.
 - `scenes/swarm_3.ttt` has three independent Quadcopters, sensors, targets, and obstacles.
@@ -43,6 +44,8 @@ Contributors: Vinicius Trindade Dias Abel (2020007112) and Gustavo Ferreira Dias
 - `src/uav_map_sharing/path_planner.py` plans known-space routes and frontier routes. For each search it indexes occupied voxels by row and height to speed up clearance checks.
 - `src/uav_map_sharing/motion_profile.py` interpolates a straight flight segment and checks the measured position and speed before a turn.
 - `src/uav_map_sharing/map_sharing.py` manages source maps, alignment error, and the four planning strategies.
+- `src/uav_map_sharing/exploration_course.py` defines the three-UAV demonstration geometry and destination offsets in measured model widths.
+- `src/uav_map_sharing/map_events.py` records incremental local occupancy and the peer snapshots received at each exchange.
 - `src/uav_map_sharing/swarm_sensor.py` removes returns near other UAV bodies before adding stationary occupancy evidence. The filter includes the maximum return-to-voxel-center displacement.
 - `tests/` covers mapping, path planning, map sharing, flight control and simulator startup.
 - `requirements.txt` pins the tested ZeroMQ Python client.
@@ -112,6 +115,29 @@ PYTHONPATH=src .venv/bin/python scripts/run_swarm_navigation.py \
 
 Choose `local`, `shared`, `shared_fixed`, or `shared_adaptive` with `--strategy`. Select `open`, `occluded`, or `multi_height` with `--scenario`. The default `occluded` scene preserves the original two-width-high obstacle in each lane. `multi_height` uses obstacles one, two and three drone widths high across the first three lanes. `--obstacle-width-widths` changes their lateral width from the default one drone width. Values below four drone widths leave a geometric gap between lanes, but a narrow gap may be impassable for the physical drone. `--lateral-start-offset-widths` moves each drone's start sideways while obstacles and destinations stay on lane centers. Its default is zero and its magnitude must remain below two drone widths, half the lane spacing. For a controlled received-map offset, pass `--translation X Y Z`, `--yaw RADIANS`, and bounds at least as large as those injected values. The `shared_fixed` comparison also needs a chosen `--fixed-margin`. The kinematic reference speed defaults to one voxel per LiDAR revolution. All strategies use the same scene builder, planner, motion profile, local short-step check and collision checks. The swarm planner checks measured horizontal and vertical body extents separately. A terminal UAV's map and flight metrics stop updating at its terminal event while its body remains in the simulation. Contact continues to be checked until the whole trial ends and is reported separately as `collision_seconds`. `safety_events` records why the controller interrupted a move, lists source-tagged received voxels when they block a segment and identifies a local cell when the next short move is rejected. `planning_events` records the route chosen at each replan with its endpoint, known path length, estimated remaining grid steps and map counts. The result also includes the measured body dimensions and motion settings needed to interpret these decisions. For a long diagnostic run, pass `--planning-events-output results/decisions.jsonl` with a new filename to save each decision immediately. The line-delimited file stays available if the final result cannot be written. The LiDAR filter excludes returns within one voxel-center displacement of another UAV's body. This can also hide a fixed obstacle very close to a UAV. Pass `--include-final-map` to store each UAV's final local free and occupied voxel indices for route diagnosis.
 
+### Cooperative exploration demonstration
+
+The `exploration` scenario places three UAVs in an asymmetric course with 11 floor-mounted obstacles and separate destination approaches. The geometry uses the measured UAV model width as its unit. Staggered baffles and a low divider give the three starting lanes different possible detours. This layout uses its own obstacle dimensions, recorded in the navigation result as `obstacles`.
+
+Run the demonstration with direct sharing and exact alignment. The destinations are 13 model widths ahead, beyond the default 10-width sensor horizon, so the initial scans cannot directly observe them. The demonstration grid edge is half the measured stock width of 0.4101225914 m to keep the larger course practical to record. The 65 s simulated time serves as the recording budget. Choose a new output directory for each recording.
+
+```bash
+python3 run_project.py --native --scenario exploration \
+  --goal-distance-widths 13 --maximum-time 65 --include-final-map \
+  --voxel-resolution 0.20506129570233878 \
+  --map-events-output results/exploration/map-events.jsonl \
+  --planning-events-output results/exploration/planning-events.jsonl \
+  --output results/exploration/navigation.json
+```
+
+Open the generated `.runtime/swarm_exploration_3.ttt` in CoppeliaSim to inspect the course and the three sensor-equipped UAVs.
+
+`--map-events-output` records the first scan exchange at mission time zero and each subsequent exchange at the configured scan frequency. Each UAV contributes the added free and occupied voxel indices, any removed free indices, and the reference position anchoring the snapshot. Starting with empty sets, apply the deltas in order on the same voxel grid as the navigation result to reconstruct its local map at each exchange. The transfer entries specify the source, receiver and received version. At zero alignment error they also count source occupied cells that the receiver has not observed locally. Different sources can report the same cells. A terminal navigation result may include observations made after the last exchange.
+
+When map recording is enabled, each planning event also counts the distinct route voxels confirmed free only by received maps, excluding the route's initial cell. It separately counts occupied cells present in that planning view but absent from the planner's own observations. These fields use the map selected for that exact planning decision. The short-step movement check still uses local observations.
+
+### Strategy comparison
+
 The experiment runner launches a new simulator for each selected combination of scenario, obstacle width, lateral starting offset, alignment scale, strategy and repetition. It saves one JSON result per trial and updates `manifest.json` after each completed trial. Its default list contains all four strategies in the occluded scene with one starting offset, one alignment scale and one repetition, so choose a short `--maximum-time` when first checking a machine. Pass multiple values to `--lateral-start-offsets` to vary the initial condition while keeping each strategy's layout matched. Use `--alignment-scales 0 1 2` with a nonzero `--translation`, `--yaw`, and their bounds to compare zero, base, and doubled received-map errors. Scaling is an experimental convention, not a measured localization distribution. For example, this command makes four independent five-second trials.
 
 ```bash
@@ -157,7 +183,7 @@ pdflatex -interaction=nonstopmode -halt-on-error \
   -output-directory=.runtime/presentation presentation/main.tex
 ```
 
-After compiling the article and slides and exporting the CoppeliaSim scenes used for the final runs, package the submission. The optional `--presentation-pdf` adds the compiled slides as `presentation/main.pdf`. Provide each exported final scene with a separate `--scene`. The script requires the article PDF and at least one final scene, writes `results/projeto-final-vinicius-gustavo.zip`, checks the ZIP for corruption, and refuses to overwrite an existing ZIP. It includes the README, Python program, dependencies, proposal, implementation notes, article and presentation sources, tests, task tracker, contributor rules, ignore rules, and scene files. Generated experiment results and the local environment are excluded.
+After compiling the article and exporting the CoppeliaSim scenes used for the final runs, package the submission. The archive includes the final PowerPoint and its embedded videos. The optional `--presentation-pdf` adds the compiled Beamer slides as `presentation/main.pdf`. Provide each exported final scene with a separate `--scene`. The script requires the article PDF and at least one final scene, writes `results/projeto-final-vinicius-gustavo.zip`, checks the ZIP for corruption, and refuses to overwrite an existing ZIP. It includes the README, Python program, dependencies, proposal, implementation notes, article and presentation sources, tests, task tracker, contributor rules, ignore rules, and scene files. Generated experiment results and the local environment are excluded.
 
 ```bash
 python3 scripts/package_submission.py \

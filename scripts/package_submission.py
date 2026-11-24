@@ -26,6 +26,7 @@ REQUIRED_FILES = (
     "docs/proposal.pdf",
     "docs/implementation.md",
     "article/main.tex",
+    "presentation/main.pptx",
     "presentation/main.tex",
 )
 

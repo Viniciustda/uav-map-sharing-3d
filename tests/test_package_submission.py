@@ -43,6 +43,10 @@ class PackageSubmissionTests(unittest.TestCase):
         self.assertIn("tasks.md", members)
         self.assertIn("run_project.py", members)
         self.assertIn("article/main.pdf", members)
+        self.assertEqual(
+            members["presentation/main.pptx"],
+            REPOSITORY_ROOT / "presentation" / "main.pptx",
+        )
         self.assertNotIn("presentation/main.pdf", members)
         self.assertIn("scripts/package_submission.py", members)
         self.assertIn("tests/test_package_submission.py", members)
