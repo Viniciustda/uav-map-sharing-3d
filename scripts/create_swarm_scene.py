@@ -13,12 +13,14 @@ from pathlib import Path
 
 from coppeliasim_zmqremoteapi_client import RemoteAPIClient
 
-from uav_map_sharing import exploration_course
+from uav_map_sharing import exploration_course, field_station
+from uav_map_sharing.flight_capture import camera_matrix
 from uav_map_sharing.flight_control import configure_kinematic_model
 from uav_map_sharing.lidar_scan import configure_range_sensor, configure_sensor_frequency
 
 
-SCENARIOS = ("open", "occluded", "multi_height", exploration_course.SCENARIO)
+SCENARIOS = ("open", "occluded", "multi_height", exploration_course.SCENARIO,
+             field_station.SCENARIO)
 
 
 def create_scene(
@@ -147,6 +149,14 @@ def create_scene(
             )
             sim.setObjectAlias(handle, obstacle["name"])
             sim.setObjectPosition(handle, obstacle["center"])
+
+    if scenario == field_station.SCENARIO:
+        course_obstacles = field_station.add_field_station(sim)
+        camera = sim.getObject("/DefaultCamera", {"noError": True})
+        if camera >= 0:
+            sim.setObjectMatrix(camera, camera_matrix(
+                field_station.CAMERA_EYE, field_station.CAMERA_AIM,
+            ))
 
     scene_bytes = sim.saveScene()
     output.parent.mkdir(parents=True, exist_ok=True)

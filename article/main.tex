@@ -30,15 +30,17 @@ Three unmanned aerial vehicles (UAVs) navigate to separate goals in an
 initially unknown 3D environment in CoppeliaSim. Each UAV builds a voxel
 map with 3D LiDAR and can use its peers' maps to plan. We compare local
 planning, direct map sharing, and sharing with either a fixed or an
-alignment-aware clearance margin. In an occluded mission with recorded
-flight traces, all three UAVs using direct sharing arrived at 23.05
-simulated seconds after traveling 3.426 m each, with no detected contact.
+alignment-aware clearance margin. In an outdoor field-station simulation,
+all three UAVs reached their destinations within 61.25 simulated seconds
+with direct sharing and zero detected contacts. At the final map exchange,
+the root-mean-square distance from the first UAV's 2,255 occupied voxel
+centers to the surveyed scene surfaces was 0.107 m on a 0.308 m grid.
+In four matched trials at zero alignment error, local, direct, and
+adaptive planning each reached all three goals. Fixed clearance reached two.
 The earlier study summary reports 68 arrivals in 72 missions across six
 conditions, including 18 of 18 under direct sharing. The two added margins
 reached identical arrival counts in the five cases with injected error.
-At zero error, the adaptive margin completed one more flight than the
-fixed margin. These observations describe the tested simulations and
-provide limited evidence for a benefit from adaptive clearance.
+These observations describe the tested geometries and error magnitudes.
 
 \smallskip
 \noindent\textit{Keywords} \quad multi-UAV navigation, LiDAR,
@@ -53,6 +55,12 @@ share observations are misaligned, the receiver can place a reported
 obstacle inside a physically open path. Increasing clearance from
 received obstacles accounts for that displacement at the cost of
 potentially closing a path in the planner.
+
+In the DARPA Subterranean Challenge, the CERBERUS team used legged and
+flying robots to explore GPS-denied tunnels and urban structures. Robots
+built submaps and sent them to a base station for global optimization
+\cite[Sec.~6.3, pp.~292--293]{cerberus}. This deployment illustrates the
+practical need to align observations from different viewpoints.
 
 We implement this comparison in a fixed-attitude CoppeliaSim controller
 with separate goals and maps for each UAV. We ask whether an extra
@@ -88,13 +96,15 @@ The mapping update excludes returns near a peer's measured body
 envelope and pads that envelope by the maximum shift from a return to
 the center of its voxel.
 
-The stock model measures 0.4101 m across. The grid edge \textit{h} is one
+The stock model measures 0.4101 m across. In the comparison trials the grid edge \textit{h} is one
 quarter of this width, approximately 0.1025 m. The mapping horizon is
 ten widths, or 40\textit{h}. These geometric conventions set the spatial
 sampling scale. The simulator advances in steps of 0.05 s and a 5 Hz
 LiDAR scan spans four steps. After the initial scan and each following
 four-step interval, the controller exchanges local free and occupied voxel
-sets. Each receiver keeps the latest version per source. The receiver
+sets. A single Python process exchanges the three source maps in memory,
+producing six directed deliveries per publication. Each receiver keeps
+the latest version per source and builds its own planning view. The receiver
 rotates and translates a snapshot about the sender's snapshot anchor,
 then maps the transformed cells to its grid. Local evidence takes
 precedence where it conflicts with a received cell. The simulator pose
@@ -129,7 +139,7 @@ near the goal. Consecutive steps in the same direction form a flight segment.
 The kinematic controller follows a reference fixed to the LiDAR. A
 measured rigid offset connects that reference to the body center.
 The nominal maximum speed is one voxel per full scan, approximately
-0.513 m/s. The segment profile retains the 0.13 m/s$^2$ nominal
+0.513 m/s in the comparison trials. The segment profile retains the 0.13 m/s$^2$ nominal
 acceleration from the project's reference-motion calibration.
 
 The controller checks the planned segment against its planning map
@@ -187,6 +197,24 @@ distance, and stops describe individual flights. One trial per
 condition and strategy gives a deterministic comparison. UAV outcomes
 within a trial share a simulation and may be correlated.
 
+We repeated the four zero-error occluded trials and kept their individual
+flight records. A separate field-station demonstration uses a
+12.2~m by 9.9~m site with walls, trees, boulders, storage tanks and a
+shelter. Each destination lies 18 drone widths (7.38~m) ahead of its
+start, beyond the 4.10~m LiDAR horizon. This demonstration uses a
+coarser grid (0.308~m), a speed ceiling of 1.54~m/s, direct sharing and
+a 90~s mission limit. The comparison trials retain the 0.103~m grid.
+
+For the field station, we reconstructed UAV~1's occupancy at its last
+exchange and exported the simulator's static triangle meshes in world
+coordinates. For each distinct occupied voxel center, we measured its
+minimum Euclidean distance to any point on those triangles. This uses
+the reconstruction-to-reference direction of Vizzo et al.'s mapping
+evaluation \cite[Sec.~IV-B, eq.~2]{vizzo}, with a continuous mesh as
+the reference. The statistic weights each represented voxel once.
+The distance measures the location of observed surfaces. Coverage of unseen
+regions requires a separate evaluation.
+
 \section{Results}
 
 \subsection{Recorded occluded mission}
@@ -198,6 +226,65 @@ between 0.410 and 0.461 m high. Each planner found a complete route at
 the start and replanned at 8.25 s, moving the bypass one voxel farther
 from the lane center. Figure~\ref{fig:demonstration}(b) shows the three
 recorded body-center paths.
+
+\subsection{Field-station mission}
+All three UAVs reached their assigned goals. UAVs 1, 2 and 3 traveled
+10.89, 8.38 and 9.00~m, arrived at 61.25, 34.30 and 39.30 simulated
+seconds, and recorded two, zero and one safety stops, respectively.
+The simulator detected zero contacts. The system finished the mission
+at 61.30~s, after publishing 307 map versions with six peer deliveries
+per version. The last publication was at 61.20~s. Body-reference
+tracking error was zero throughout this fixed-attitude kinematic run
+because the simulator applied the commanded position at each step. Localization
+onboard a physical aircraft would require an independent pose estimate.
+
+UAV~1's last published planning view contained 2,255 occupied cells.
+Their center-to-surface distances had a median of 0.091~m, an RMS of
+0.107~m and a 95th percentile of 0.155~m. The nearest surfaces were
+ground or pavement for 1,453 cells (RMS 0.113~m), and station fixtures
+for 802 cells (RMS 0.097~m). These distances include the displacement
+from representing each occupied cell by its center. A separate check
+across all 638,350 accepted returns through that exchange found a
+return-to-voxel-center RMS of 0.158~m. The maximum possible center
+displacement is half the voxel diagonal, or 0.266~m on this grid.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.97\linewidth]{field_station.jpg}
+\caption{Simulator view of the field station, with the three drones
+near the left side of the access lane. The shelter, tanks, rocks and
+tree canopies present surfaces at different heights.}
+\label{fig:station}
+\end{figure}
+
+\subsection{Four matched trials at zero alignment error}
+Table~\ref{tab:matched} reports the newly recorded trials. Local,
+direct and adaptive planning produced the same arrival times and
+distances. With fixed clearance, UAV~3 held at 5.20~s. Its current cell
+was free and its next reference position passed the local check, but
+its planned segment failed clearance against an occupied cell from
+UAV~1. At 5.25~s the planner found no safe route. UAV~3 had traveled
+0.634~m. These arrival counts reproduce the corresponding zero-error
+row in the historical summary.
+
+\begin{table}[t]
+\centering
+\caption{Matched occluded trials with exact alignment. Mean arrival
+time includes only vehicles that reached their assigned goal. Contact
+counts include all three vehicles.}
+\label{tab:matched}
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Strategy & Arrivals & Contacts & Mean arrival (s) \\
+\midrule
+Local & 3/3 & 0 & 23.05 \\
+Direct & 3/3 & 0 & 23.05 \\
+Fixed & 2/3 & 0 & 23.45 \\
+Adaptive & 3/3 & 0 & 23.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Original strategy comparison}
 Table~\ref{tab:completion} reproduces the original study's arrival
@@ -261,25 +348,30 @@ The planner confirms the route centerline and checks occupied cells.
 Part of the body envelope can intersect unknown space. Stepwise
 contact monitoring measures detected contact under these conditions,
 and opposing paths can deadlock under the reservation rule.
-The study does not measure map accuracy against ground truth.
-A test of robustness would require independent layouts or starting
-conditions, several perturbation magnitudes, estimated localization,
-and a flight model with attitude dynamics.
+The field-station measurement describes represented surfaces in one run
+at one resolution. It leaves map completeness and sensitivity to pose
+drift open. A test of robustness would require independent layouts or
+starting conditions, several perturbation magnitudes, estimated
+localization and a flight model with attitude dynamics.
 
-\newpage
 \section*{Reproducibility}
 \raggedright
 The default launcher \texttt{run\_project.py} runs the direct-sharing
-demonstration. The submission's \texttt{evidence/} directory contains
-\texttt{swarm\_navigation.json} and \texttt{map\_preview.json}. To
+occluded mission. Under \texttt{presentation/evidence/},
+\texttt{occluded\_trials.zip} contains the four matched zero-error trial
+logs and manifest, plus the earlier \texttt{occluded\_reference.json}
+flight and the separate \texttt{map\_preview.json} scan. To
 reconstruct a body-center trace, subtract the stored reference offset
 from the initial position and each sampled position in
 \texttt{flight\_trace}. Sum the Euclidean distances between successive
-positions to recover the distance traveled. The README documents how
-to run the six-condition protocol with \texttt{scripts/run\_evaluation.py}
-and analyze its per-trial JSON files.
+positions to recover the distance traveled. The field-station archive,
+\texttt{field\_station.zip}, contains the native camera frames,
+sensor and map exchange records, reference meshes, and navigation log.
+\texttt{surface\_error.json} gives geometric error by mesh and surface
+type. The README documents how to run each protocol and recompute
+the metrics.
 
-\begin{thebibliography}{4}
+\begin{thebibliography}{6}
 \raggedright
 \bibitem{hornung2013}
 A. Hornung, K. M. Wurm, M. Bennewitz, C. Stachniss, and W. Burgard.
@@ -305,5 +397,16 @@ P. E. Hart, N. J. Nilsson, and B. Raphael.
 A Formal Basis for the Heuristic Determination of Minimum Cost Paths.
 \emph{IEEE Trans. Systems Science and Cybernetics}, 4(2), 100--107, 1968.
 \href{https://doi.org/10.1109/TSSC.1968.300136}{doi:10.1109/TSSC.1968.300136}.
+\bibitem{cerberus}
+M. Tranzatto et al. CERBERUS: Autonomous legged and aerial robotic
+exploration in the Tunnel and Urban Circuits of the DARPA Subterranean
+Challenge. \emph{Field Robotics}, 2, 274--324, 2022.
+\href{https://doi.org/10.55417/fr.2022011}{doi:10.55417/fr.2022011}.
+
+\bibitem{vizzo}
+I. Vizzo, X. Chen, N. Chebrolu, J. Behley, and C. Stachniss.
+Poisson Surface Reconstruction for LiDAR Odometry and Mapping.
+\emph{Proc. IEEE Int. Conf. Robotics and Automation}, 5624--5630, 2021.
+\href{https://doi.org/10.1109/ICRA48506.2021.9562069}{doi:10.1109/ICRA48506.2021.9562069}.
 \end{thebibliography}
 \end{document}

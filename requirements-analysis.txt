@@ -1,5 +1,7 @@
 # Author: Vinicius Trindade
 # Date: Nov 19, 2026
-# Purpose: Add plotting support for the optional metrics scripts.
+# Purpose: Add plotting, geometry metrics and field recording support.
 
 matplotlib==3.10.9
+numpy==2.5.5
+Pillow==13.0.0

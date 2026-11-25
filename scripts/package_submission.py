@@ -28,6 +28,18 @@ REQUIRED_FILES = (
     "article/main.tex",
     "presentation/main.pptx",
     "presentation/main.tex",
+    "presentation/roteiro.md",
+    "presentation/overhead_mapping.mp4",
+    "presentation/media/overhead_mapping.png",
+    "presentation/simulator_mapping.mp4",
+    "presentation/media/simulator_mapping.png",
+    "presentation/media/overhead_mapping_realtime.png",
+    "presentation/overhead_mapping_realtime.mp4",
+    "presentation/media/simulator_mapping_realtime.png",
+    "presentation/simulator_mapping_realtime.mp4",
+    "presentation/evidence/field_station.zip",
+    "presentation/evidence/occluded_trials.zip",
+    "presentation/evidence/surface_error.json",
 )
 
 
@@ -97,7 +109,7 @@ def package_members(
         members[archive_name] = source
     for folder in ("article/figures", "presentation/figures"):
         for candidate in sorted((REPOSITORY_ROOT / folder).rglob("*")):
-            if candidate.suffix.lower() in (".png", ".pdf", ".svg"):
+            if candidate.suffix.lower() in (".jpg", ".png", ".pdf", ".svg"):
                 source = checked_file(candidate)
                 members[str(candidate.relative_to(REPOSITORY_ROOT))] = source
     documents = {"article": article_pdf}

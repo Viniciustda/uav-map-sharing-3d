@@ -18,8 +18,9 @@ from time import perf_counter
 from coppeliasim_zmqremoteapi_client import RemoteAPIClient
 
 from create_swarm_scene import SCENARIOS, create_scene
-from uav_map_sharing import exploration_course
+from uav_map_sharing import exploration_course, field_station
 from uav_map_sharing.coppelia_sensor import read_world_scan
+from uav_map_sharing.flight_capture import FlightCapture
 from uav_map_sharing.flight_control import body_position, command_reference
 from uav_map_sharing.lidar_scan import RangeScanReader
 from run_navigation import (
@@ -97,6 +98,7 @@ class DroneState:
     kinematic: bool = False
     range_reader: RangeScanReader | None = None
     peer_waiting: bool = False
+    capture: FlightCapture | None = None
 
 
 def _observe_static(sim: object, state: DroneState,
@@ -121,11 +123,13 @@ def _observe_static(sim: object, state: DroneState,
     else:
         scans = state.range_reader.read(sim)
     for origin, points, misses in scans:
-        state.store.local_map.integrate_scan(
-            origin, static_returns(
-                points, teammate_envelopes, state.store.local_map.resolution,
-            ), misses,
+        accepted = static_returns(
+            points, teammate_envelopes, state.store.local_map.resolution,
         )
+        state.store.local_map.integrate_scan(origin, accepted, misses)
+        if state.capture is not None:
+            state.capture.observe(state.identifier, origin, accepted,
+                                  state.store.local_map)
         if state.range_reader is None:
             state.store.local_map.mark_robot_pose(state.position, origin)
         else:
@@ -611,6 +615,7 @@ def run(
     motion_model: str = "dynamic",
     sensor_range_widths: float = 10.0,
     map_events_output: Path | None = None,
+    capture_directory: Path | None = None,
 ) -> dict:
     """Fly all UAVs in synchronized simulation steps.
 
@@ -636,6 +641,7 @@ def run(
     @param motion_model - stock dynamics or fixed-attitude kinematic motion
     @param sensor_range_widths - radial integration horizon in measured UAV widths
     @param map_events_output - optional occupancy and snapshot receipt log
+    @param capture_directory - optional new field station recording directory
     @return per-UAV mission status and trajectory measurements
     """
     values = (resolution, lidar_frequency, maximum_time, arrival_radius,
@@ -688,6 +694,10 @@ def run(
             exploration_course.obstacle_name(name)
             for name, _, _ in exploration_course.OBSTACLES
         ]
+    elif scenario == field_station.SCENARIO:
+        shapes = sim.getObjectsInTree(sim.handle_scene, sim.sceneobject_shape)
+        aliases = (sim.getObjectAlias(handle) for handle in shapes)
+        obstacle_names = [name for name in aliases if name.startswith("station_")]
     elif scenario == "open":
         obstacle_names = []
     else:
@@ -696,6 +706,19 @@ def run(
         ]
     obstacles = [sim.getObject(f"/{name}") for name in obstacle_names]
     floor = sim.getObject("/Floor")
+    capture = None
+    if capture_directory is not None:
+        if scenario != field_station.SCENARIO:
+            raise ValueError("the capture camera is framed for field_station")
+        floor_shapes = sim.getObjectsInTree(floor, sim.sceneobject_shape)
+        capture = FlightCapture(sim, capture_directory, resolution,
+                                [*obstacles, *floor_shapes])
+    if scenario == field_station.SCENARIO:
+        fixture_collection = sim.createCollection(0)
+        for obstacle in obstacles:
+            sim.addItemToCollection(fixture_collection, sim.handle_single,
+                                    obstacle, 0)
+        obstacles = [fixture_collection]
     floor_top = (
         sim.getObjectPosition(floor, sim.handle_world)[2]
         + sim.getObjectFloatParam(floor, sim.objfloatparam_objbbox_max_z)
@@ -744,6 +767,7 @@ def run(
             SharedMapStore(identifier, local_map), position,
             tuple(sim.getObjectPosition(target, sim.handle_world)),
         ))
+        states[-1].capture = capture
         states[-1].planning_events_output = planning_events_output
         states[-1].record_peer_evidence = recorder is not None
         states[-1].reference_handle = reference_handle
@@ -777,6 +801,8 @@ def run(
                     state.collision_seconds = 0.0
                     _finish(state, "collision", 0.0)
         _exchange(states, 1, alignment, recorder)
+        if capture is not None:
+            capture.publish(sim, states, 1, 0.0)
         for state in states:
             state.initial_position = state.position
         start_time = sim.getSimulationTime()
@@ -831,6 +857,9 @@ def run(
                     states, 1 + step_index // scan_steps, alignment,
                     recorder, step_index * dt,
                 )
+                if capture is not None:
+                    capture.publish(sim, states, 1 + step_index // scan_steps,
+                                    step_index * dt)
         elapsed = sim.getSimulationTime() - start_time
         drones_result = []
         for state in states:
@@ -948,6 +977,8 @@ def main() -> None:
     parser.add_argument("--include-final-map", action="store_true")
     parser.add_argument("--planning-events-output", type=Path)
     parser.add_argument("--map-events-output", type=Path)
+    parser.add_argument("--capture-directory", type=Path,
+                        help="new directory for field station footage and LiDAR")
     parser.add_argument("--output", type=Path,
                         default=Path("results/swarm_navigation.json"))
     arguments = parser.parse_args()
@@ -976,6 +1007,12 @@ def main() -> None:
             parser.error("--map-events-output must be inside results/")
         if map_output in (output, events_output) or map_output.exists():
             parser.error("--map-events-output must be a new file")
+    if arguments.capture_directory is not None:
+        capture_path = arguments.capture_directory.resolve()
+        if (arguments.scenario != field_station.SCENARIO
+                or not capture_path.is_relative_to(REPOSITORY_ROOT)
+                or capture_path.exists()):
+            parser.error("capture requires field_station and a new project directory")
     alignment = AlignmentError(
         tuple(arguments.translation), arguments.yaw,
         arguments.translation_bound, arguments.yaw_bound,
@@ -985,10 +1022,9 @@ def main() -> None:
         root, arguments.startup_timeout, arguments.run_timeout,
         native=arguments.native, headless=arguments.headless,
     ):
-        scene_name = (
-            "exploration" if arguments.scenario == exploration_course.SCENARIO
-            else "navigation"
-        )
+        scene_name = "navigation"
+        if arguments.scenario in (exploration_course.SCENARIO, field_station.SCENARIO):
+            scene_name = arguments.scenario
         scene_path = (REPOSITORY_ROOT / ".runtime"
                       / f"swarm_{scene_name}_{arguments.drone_count}.ttt")
         scene = create_scene(
@@ -1025,6 +1061,7 @@ def main() -> None:
             arguments.motion_model,
             arguments.sensor_range_widths,
             map_output,
+            arguments.capture_directory,
         )
         result["obstacle_width_widths"] = arguments.obstacle_width_widths
         result["sensor_range_meters"] = scene["sensor_range_meters"]

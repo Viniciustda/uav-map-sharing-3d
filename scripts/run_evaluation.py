@@ -75,7 +75,7 @@ def requested_settings(arguments: argparse.Namespace) -> dict:
     translation = resolution / 2
     horizon = HORIZON_VOXELS * resolution
     yaw = 2 * asin(translation / (2 * horizon))
-    return {
+    settings = {
         "drone_count": arguments.drone_count,
         "motion_model": "kinematic",
         "voxel_resolution": resolution,
@@ -98,6 +98,9 @@ def requested_settings(arguments: argparse.Namespace) -> dict:
         "replicate_policy": "one deterministic trial per condition, not statistical replicates",
         "output_directory": str(arguments.output_directory.resolve()),
     }
+    if getattr(arguments, "condition", None):
+        settings["condition"] = arguments.condition
+    return settings
 
 
 def save_manifest(path: Path, manifest: dict) -> None:
@@ -274,6 +277,8 @@ def run_study(arguments: argparse.Namespace) -> Path:
     settings = requested_settings(arguments)
     manifest_path = directory / "manifest.json"
     cases = planned_cases()
+    if "condition" in settings:
+        cases = [case for case in cases if case["condition"] == settings["condition"]]
     if arguments.resume:
         if not manifest_path.is_file():
             raise ValueError("resume requires an existing manifest")
@@ -345,6 +350,8 @@ def main() -> None:
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--output-directory", type=Path,
                         default=Path("results/evaluation"))
+    parser.add_argument("--condition", choices=CONDITION_NAMES,
+                        help="run all four strategies in one benchmark condition")
     parser.add_argument("--resume", action="store_true")
     arguments = parser.parse_args()
     if not isfinite(arguments.voxel_resolution) or arguments.voxel_resolution <= 0:

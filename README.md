@@ -10,14 +10,24 @@ This repository studies navigation with three UAVs in an initially unknown 3D en
 
 Contributors: Vinicius Trindade Dias Abel (2020007112) and Gustavo Ferreira Dias (2017068270).
 
+## Seminar
+
+Open [the editable presentation](presentation/main.pptx) in slide-show mode and use the [Brazilian Portuguese speaker notes](presentation/roteiro.md) to rehearse the 18 main slides. Slides 19 and 20 contain the historical comparison and references. Slides 21 and 22 embed the full overhead and side-by-side 3D demonstrations at 1× simulation speed. [The static PDF](presentation/main.pdf) shows the same figures. The short standalone movies show [the overhead maps](presentation/overhead_mapping.mp4) and [the simulator alongside the 3D map](presentation/simulator_mapping.mp4). The full-speed clips are [the overhead view](presentation/overhead_mapping_realtime.mp4) and [the camera and 3D map](presentation/simulator_mapping_realtime.mp4). The [field station scene](scenes/field_station.ttt) opens in CoppeliaSim Edu 4.10.
+
+The talk uses a field inspection example to ask when a drone can safely use another drone's observations. A simulated field station illustrates sensing and communication. A separate controlled obstacle course compares four ways to use peer maps. The notes identify the lecture pages and primary publications behind each comparison. [Course assignment](enunciado/projeto-final.pdf) · [Course materials](https://github.com/verlab/dcc042-robotica-movel/tree/main) · [Seminar assessment](https://docs.google.com/forms/d/e/1FAIpQLScx0m0g30gCqrR8L7PurHfcD063gVj9PJQwE513iCe8mqIZDw/viewform)
+
 ## Repository structure
 
 - `run_project.py` starts the default three-UAV flight from one Python command and forwards optional settings.
 - `docs/proposal.pdf` is the course proposal.
 - `docs/implementation.md` records the mapping method, parameter origins, and current limits.
 - `article/main.tex` is the two-column article source. Its figures come from `presentation/figures/`.
-- `presentation/main.pptx` is the final editable seminar presentation with three embedded videos of the exploration demonstration.
-- `presentation/main.tex` is the static Beamer seminar source.
+- `presentation/main.pptx` contains the editable Portuguese seminar and its two embedded movies. `presentation/main.tex` and `presentation/main.pdf` are the static source and export.
+- `presentation/roteiro.md` contains the spoken script, timing, discussion prompts, figure credits and methodological references.
+- `presentation/` contains the four standalone MP4s alongside the slides. `presentation/media/` contains their PNG posters. `presentation/figures/` contains the scene image, measured trajectories, initial map and the credited CERBERUS photograph.
+- `presentation/evidence/field_station.zip` preserves every native camera frame, the reference meshes, scan and transfer records, and complete trajectories from the filmed mission.
+- `presentation/evidence/surface_error.json` reports the measured surface residual for UAV 1. `presentation/evidence/occluded_trials.zip` holds the controlled comparison and the separate reference trials.
+- `scenes/field_station.ttt` is the saved 12.2 m × 9.9 m field station with three sensor-equipped UAVs.
 - `scenes/prototype.ttt` has one Quadcopter, one VPL-16, and one obstacle.
 - `scenes/swarm_3.ttt` has three independent Quadcopters, sensors, targets, and obstacles.
 - `scripts/create_prototype_scene.py` builds the one-UAV scene from installed models.
@@ -32,6 +42,8 @@ Contributors: Vinicius Trindade Dias Abel (2020007112) and Gustavo Ferreira Dias
 - `scripts/run_experiments.py` runs fresh simulator trials sequentially and records a manifest beside their results.
 - `scripts/run_evaluation.py` runs the six planned conditions with all four strategies and supports resuming a partial study.
 - `scripts/package_submission.py` checks the final article and selected CoppeliaSim scenes before creating a submission ZIP.
+- `scripts/render_mapping_videos.py` produces both movies. `scripts/media/mapping_replay.py` reconstructs each source and verifies snapshot receipts. `scripts/media/mapping_views.py` projects observed rays, trajectories and voxels.
+- `scripts/metrics/surface_error.py` compares occupied voxel centers in a receiver's published map to the simulator's static triangle meshes.
 - `scripts/metrics/trajectories.py` renders measured body paths, starts, goals and mission outcomes from one trial.
 - `scripts/metrics/` computes one experimental metric per script and writes figures, CSV files and LaTeX tables.
 - `src/uav_map_sharing/simulator_session.py` finds CoppeliaSim and owns the simulator process and wall-clock limits for automatic runs.
@@ -45,6 +57,8 @@ Contributors: Vinicius Trindade Dias Abel (2020007112) and Gustavo Ferreira Dias
 - `src/uav_map_sharing/motion_profile.py` interpolates a straight flight segment and checks the measured position and speed before a turn.
 - `src/uav_map_sharing/map_sharing.py` manages source maps, alignment error, and the four planning strategies.
 - `src/uav_map_sharing/exploration_course.py` defines the three-UAV demonstration geometry and destination offsets in measured model widths.
+- `src/uav_map_sharing/field_station.py` builds walls, tanks, rocks, trees, crates, ground and a roofed shelter from surveyed scene dimensions.
+- `src/uav_map_sharing/flight_capture.py` records a native camera image at each exchange, samples accepted LiDAR returns and exports the static meshes in world coordinates.
 - `src/uav_map_sharing/map_events.py` records incremental local occupancy and the peer snapshots received at each exchange.
 - `src/uav_map_sharing/swarm_sensor.py` removes returns near other UAV bodies before adding stationary occupancy evidence. The filter includes the maximum return-to-voxel-center displacement.
 - `tests/` covers mapping, path planning, map sharing, flight control and simulator startup.
@@ -62,7 +76,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-Plotting the recorded experiments also needs `requirements-analysis.txt`. It is separate from the simulator client dependency.
+The analysis environment supplies Matplotlib, NumPy and Pillow for figures, error measurements and camera capture. Movie encoding additionally requires FFmpeg with the `libx264` encoder on the system path.
 
 ```bash
 .venv/bin/python -m pip install -r requirements-analysis.txt
@@ -115,7 +129,50 @@ PYTHONPATH=src .venv/bin/python scripts/run_swarm_navigation.py \
 
 Choose `local`, `shared`, `shared_fixed`, or `shared_adaptive` with `--strategy`. Select `open`, `occluded`, or `multi_height` with `--scenario`. The default `occluded` scene preserves the original two-width-high obstacle in each lane. `multi_height` uses obstacles one, two and three drone widths high across the first three lanes. `--obstacle-width-widths` changes their lateral width from the default one drone width. Values below four drone widths leave a geometric gap between lanes, but a narrow gap may be impassable for the physical drone. `--lateral-start-offset-widths` moves each drone's start sideways while obstacles and destinations stay on lane centers. Its default is zero and its magnitude must remain below two drone widths, half the lane spacing. For a controlled received-map offset, pass `--translation X Y Z`, `--yaw RADIANS`, and bounds at least as large as those injected values. The `shared_fixed` comparison also needs a chosen `--fixed-margin`. The kinematic reference speed defaults to one voxel per LiDAR revolution. All strategies use the same scene builder, planner, motion profile, local short-step check and collision checks. The swarm planner checks measured horizontal and vertical body extents separately. A terminal UAV's map and flight metrics stop updating at its terminal event while its body remains in the simulation. Contact continues to be checked until the whole trial ends and is reported separately as `collision_seconds`. `safety_events` records why the controller interrupted a move, lists source-tagged received voxels when they block a segment and identifies a local cell when the next short move is rejected. `planning_events` records the route chosen at each replan with its endpoint, known path length, estimated remaining grid steps and map counts. The result also includes the measured body dimensions and motion settings needed to interpret these decisions. For a long diagnostic run, pass `--planning-events-output results/decisions.jsonl` with a new filename to save each decision immediately. The line-delimited file stays available if the final result cannot be written. The LiDAR filter excludes returns within one voxel-center displacement of another UAV's body. This can also hide a fixed obstacle very close to a UAV. Pass `--include-final-map` to store each UAV's final local free and occupied voxel indices for route diagnosis.
 
-### Cooperative exploration demonstration
+### Reproduce the filmed field station
+
+Unpack the archived run into a new directory. This reproduces the two videos and the surface metric offline. Run the encoder and the metric sequentially.
+
+```bash
+mkdir -p results/field_station_archive
+python3 -m zipfile -e presentation/evidence/field_station.zip results/field_station_archive
+.venv/bin/python scripts/render_mapping_videos.py results/field_station_archive \
+  results/field_station_archive/media --speed 2 --fps 24 --hold 2
+.venv/bin/python scripts/metrics/surface_error.py results/field_station_archive \
+  --receiver 1 --ground-mesh station_ground --ground-mesh station_access_lane \
+  --ground-mesh Floor --ground-mesh box \
+  --output results/field_station_archive/surface_error.json
+```
+
+The demonstration uses a 5 Hz scan and a 0.307592 m voxel edge, three quarters of the measured 0.410123 m vehicle width. This coarser grid is a demonstration convention for the larger scene. Each goal is 18 vehicle widths (7.382 m) from its start, beyond the 10-width (4.101 m) sensing horizon. The seminar clips use 2× playback on slides 12–13 and 1× on slides 21–22. Both versions use 24 frames/s and hold the final frame for two seconds. Each new camera image corresponds to an actual exchange. The repeated video frames preserve that time relationship.
+
+To acquire a new run, pass fresh output paths. The 90 s simulated budget allows the flight to terminate when all vehicles finish. The 1,500 s wall-clock limit bounds the graphical run on the recording workstation. The runner writes a preflight scene to `.runtime/swarm_field_station_3.ttt`.
+
+```bash
+.venv/bin/python run_project.py --native --scenario field_station --strategy shared \
+  --drone-count 3 --goal-distance-widths 18 --maximum-time 90 --run-timeout 1500 \
+  --voxel-resolution 0.30759194355350816 --include-final-map \
+  --capture-directory results/field_station_repeat/capture \
+  --map-events-output results/field_station_repeat/map-events.jsonl \
+  --planning-events-output results/field_station_repeat/planning-events.jsonl \
+  --output results/field_station_repeat/navigation.json
+```
+
+| UAV | Arrival (s) | Path (m) | Safety stops | Plans |
+|---|---:|---:|---:|---:|
+| 1 | 61.25 | 10.89 | 2 | 4 |
+| 2 | 34.30 | 8.38 | 0 | 2 |
+| 3 | 39.30 | 9.00 | 1 | 2 |
+
+The mission ended at 61.30 simulated seconds, with three arrivals and zero detected contacts. A Python process schedules all three vehicles, retaining a separate map store for each. Each revolution produces a versioned snapshot of each sender's own map. The two peers receive that snapshot in the same step. The last of 307 exchanges occurred at 61.20 s. Its 1,842 total directed deliveries across the flight are recorded in `map-events.jsonl`. Each local map ends with 1,438, 1,688 and 1,291 occupied cells respectively. UAV 1's combined planning view contains 2,255 occupied cells after applying local evidence precedence. The field layout and these counts illustrate direct sharing with exact alignment.
+
+CoppeliaSim supplies the LiDAR acquisition transform and the body pose in one world frame. The field flight has no independently estimated pose. Its zero measured difference between the commanded and observed kinematic reference describes tracking under this model. The controlled comparison injects a known translation and yaw into received snapshots and measures the consequences for navigation.
+
+The surface metric weights each mapped occupied center once and measures its distance to the nearest static triangle. At the last exchange its RMS was **0.1072 m** over all 2,255 centers and **0.0967 m** over the 802 centers whose nearest mesh belongs to a fixture. The one-sided distance measures agreement on observed geometry. Unseen surfaces do not enter the denominator. Separately, the 638,350 accepted hits up to the last exchange have a 0.1582 m RMS displacement from their receiving voxel centers. These are different quantities.
+
+`capture/frames.jsonl` pairs the publication clock with the native camera image and the optical start/end coordinates of sampled static returns. Up to 32 azimuth bins per UAV keep the illustrated rays legible, selecting the most horizontal accepted beam in each occupied bin. All accepted hits still enter the mapper. `capture/surfaces.json` contains the surveyed physical geometry, including the stock floor. `navigation.json` retains controls, poses and outcomes through mission end.
+
+### Earlier cooperative exploration course
 
 The `exploration` scenario places three UAVs in an asymmetric course with 11 floor-mounted obstacles and separate destination approaches. The geometry uses the measured UAV model width as its unit. Staggered baffles and a low divider give the three starting lanes different possible detours. This layout uses its own obstacle dimensions, recorded in the navigation result as `obstacles`.
 
@@ -155,6 +212,14 @@ PYTHONPATH=src .venv/bin/python scripts/run_evaluation.py \
   --output-directory results/evaluation
 ```
 
+To repeat just the seminar's matched zero-error condition, use the same settings for all four strategies. The 900 s per-trial limit is a workstation operating budget. Each trial starts a fresh simulator.
+
+```bash
+.venv/bin/python scripts/run_evaluation.py --native --condition occluded_zero_error \
+  --voxel-resolution 0.10253064785116939 --run-timeout 900 \
+  --output-directory results/seminar_benchmark_repeat
+```
+
 The resolution above is one quarter of the measured stock drone width. Measure it again if the drone model changes. Add `--resume` with the same arguments to continue an interrupted study. Completed results are validated and preserved. The default limits are 35 simulated seconds and 1200 wall-clock seconds per trial. Generate its metrics with `scripts/metrics/0_run_all.py results/evaluation/manifest.json`.
 
 After a batch finishes, generate the five metrics with one command. Each metric also has its own runnable script under `scripts/metrics/`. The outputs are saved under `results/experiments/metrics/<scenario>/` beside the manifest. Each CSV and LaTeX table reports the number of UAV trials and eligible observations. Completion time and distance use only successful flights. Stops and planning time include failed and timed-out flights. The figures distinguish obstacle width, lateral starting offset, and alignment scale.
@@ -173,7 +238,7 @@ pdflatex -interaction=nonstopmode -halt-on-error \
   -output-directory=.runtime/article article/main.tex
 ```
 
-Build the static seminar slides with the same compiler. The output is written to the ignored `.runtime/presentation/` directory. The slides include the historical arrival comparison, an initial occupancy slice from a separate short run, and the trajectories from a complete occluded mission.
+Build the static seminar PDF from the repository root. Beamer, TikZ, Latin Modern fonts and the files under `presentation/figures/` and `presentation/media/` are required. Its video pages display the saved posters.
 
 ```bash
 mkdir -p .runtime/presentation
@@ -183,13 +248,13 @@ pdflatex -interaction=nonstopmode -halt-on-error \
   -output-directory=.runtime/presentation presentation/main.tex
 ```
 
-After compiling the article and exporting the CoppeliaSim scenes used for the final runs, package the submission. The archive includes the final PowerPoint and its embedded videos. The optional `--presentation-pdf` adds the compiled Beamer slides as `presentation/main.pdf`. Provide each exported final scene with a separate `--scene`. The script requires the article PDF and at least one final scene, writes `results/projeto-final-vinicius-gustavo.zip`, checks the ZIP for corruption, and refuses to overwrite an existing ZIP. It includes the README, Python program, dependencies, proposal, implementation notes, article and presentation sources, tests, task tracker, contributor rules, ignore rules, and scene files. Generated experiment results and the local environment are excluded.
+After compiling the article and exporting the CoppeliaSim scenes used for the final runs, package the submission. The archive includes the final PowerPoint and its embedded videos. The optional `--presentation-pdf` adds the compiled Beamer slides as `presentation/main.pdf`. Provide each exported final scene with a separate `--scene`. The script requires the article PDF and at least one final scene, writes `results/projeto-final-vinicius-gustavo.zip`, checks the ZIP for corruption, and refuses to overwrite an existing ZIP. It includes the README, Python program, dependencies, proposal, implementation notes, article and presentation sources, tests, task tracker, contributor rules, ignore rules, and scene files. The archived seminar evidence and the standalone video files are included. Unselected local experiments and the virtual environment stay outside the package.
 
 ```bash
 python3 scripts/package_submission.py \
   --article-pdf .runtime/article/main.pdf \
   --presentation-pdf .runtime/presentation/main.pdf \
-  --scene scenes/navigation_occluded.ttt
+  --scene scenes/navigation_occluded.ttt --scene scenes/field_station.ttt
 ```
 
 To run the saved three-drone scene manually, start the simulator from the repository root in one terminal. Use `-h` to run without the graphical interface, or omit it to see the drones.

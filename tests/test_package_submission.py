@@ -51,6 +51,14 @@ class PackageSubmissionTests(unittest.TestCase):
         self.assertIn("scripts/package_submission.py", members)
         self.assertIn("tests/test_package_submission.py", members)
         self.assertIn("scenes/prototype.ttt", members)
+        self.assertIn("scenes/field_station.ttt", members)
+        self.assertIn("presentation/figures/field_station.jpg", members)
+        self.assertIn("presentation/roteiro.md", members)
+        for stem in ("overhead_mapping", "simulator_mapping"):
+            self.assertIn(f"presentation/{stem}.mp4", members)
+            self.assertIn(f"presentation/media/{stem}.png", members)
+        for name in ("surface_error.json", "field_station.zip", "occluded_trials.zip"):
+            self.assertIn(f"presentation/evidence/{name}", members)
         self.assertTrue(all(
             not name.startswith(("results/", ".runtime/", ".venv/", ".git/"))
             for name in members
