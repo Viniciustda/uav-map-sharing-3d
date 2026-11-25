@@ -12,7 +12,7 @@ Fonte: Cena e câmera: scenes/field_station.ttt; presentation/evidence/field_sta
 
 ## 2 · Um robô vê o que o outro não vê
 
-Esse problema existe fora da simulação. No projeto CERBERUS, robôs exploraram túneis onde o GPS não estava disponível. O sistema precisou estimar poses e reunir os submapas enviados pelos robôs para construir uma representação do ambiente. O nosso recorte é menor e permite fazer uma comparação controlada. Damos a três quadricópteros destinos conhecidos em uma cena desconhecida. Mantemos o sensor e o planejador e mudamos a maneira de usar os mapas recebidos. A pergunta é operacional: se a posição de uma parede informada pelo colega estiver errada, compensa aumentar a folga e talvez fechar a única passagem?
+CERBERUS foi um projeto de exploração subterrânea com robôs aéreos e terrestres no desafio da DARPA. O drone Alpha da fotografia pertence a esse projeto. A referência motiva o problema de combinar observações parciais. Nosso estudo isola a decisão de como usar o mapa de outro drone.
 
 Fonte: Tranzatto et al., CERBERUS in the DARPA Subterranean Challenge (2022), fig. 1 e §§6 e 6.3, pp. 276 e 290–293. https://doi.org/10.55417/fr.2022011. Imagem recortada, CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
@@ -22,33 +22,33 @@ São três cópias do modelo Quadcopter instalado no CoppeliaSim. Cada cópia ca
 
 Fonte: Cena e câmera: scenes/field_station.ttt; presentation/evidence/field_station.zip.
 
-## 4 · Como o drone sabe onde está?
+## 4 · Localização: de onde vem a pose?
 
-O CoppeliaSim fornece a posição e a orientação verdadeiras. Ao adquirir cada setor, gravamos a transformação rígida daquele instante. Aplicamos a rotação e a translação ao retorno medido no referencial óptico. O resultado é um ponto em metros no mesmo referencial do mundo para todos os drones. GPS, filtro de Kalman e SLAM não fazem parte da localização implementada. O ruído experimental entra depois na cópia de mapa recebida.
+A pose é a posição e a orientação do veículo. Em nosso simulador consultamos diretamente o estado verdadeiro. Isso é uma hipótese idealizada para separar o problema de alinhamento dos mapas do problema de localização. Não implementamos SLAM, GPS nem filtro de Kalman. Num robô físico, uma alternativa seria estimar movimento pela correspondência entre varreduras LiDAR e combinar as estimativas com dados inerciais. Essa alternativa seria avaliada contra uma referência independente.
 
 Fonte: Verlab/UFMG, aulas 4 e 5 (transformações); aula 16, slides 22–24: https://drive.google.com/file/d/1cmWfgl2JKZYVbHwoeCSxdnvuy6OXsp36/view ; aula 18, slides 25 e 32–33: https://drive.google.com/file/d/1dvmsh0tcJsHPDyU2QR5MYszkSXD3rSTD/view . Implementação: lidar_scan.py e voxel_map.py.
 
 ## 5 · O mapa é uma grade de ocupação 3D
 
-Um voxel é uma célula cúbica. Para uma aresta h, o índice é (piso(x/h), piso(y/h), piso(z/h)). Em Python, cada mapa VoxelMap guarda dois conjuntos de índices inteiros: livres e ocupados. A ausência nos dois representa desconhecido. É uma grade esparsa, com atualização determinística. A resolução é 10,25 cm no comparativo e 30,76 cm na estação maior. A representação dispensa reservar memória para cada célula desconhecida.
+Voxel é uma célula cúbica. A largura medida do drone é cerca de 41 cm. Usamos um quarto dessa largura na comparação (10,25 cm por aresta) e três quartos na cena ampla (30,76 cm). A grade mais grossa reduz o número de células, ao custo de detalhe. Cada drone guarda no Python dois conjuntos de índices inteiros: livres e ocupados. As demais células são desconhecidas.
 
 Fonte: Verlab/UFMG, aulas 4 e 5 (transformações); aula 16, slides 22–24: https://drive.google.com/file/d/1cmWfgl2JKZYVbHwoeCSxdnvuy6OXsp36/view ; aula 18, slides 25 e 32–33: https://drive.google.com/file/d/1dvmsh0tcJsHPDyU2QR5MYszkSXD3rSTD/view . Implementação: lidar_scan.py e voxel_map.py.
 
-## 6 · Como os raios preenchem a grade?
+## 6 · Ray casting: do feixe à grade de ocupação
 
-Usamos o modelo Quadcopter do CoppeliaSim com o sensor simulado chamado VPL-16. São dezesseis canais e uma volta completa a cada dois décimos de segundo. O desenho é um corte esquemático de um feixe. O simulador nos dá a transformação do sensor para o mundo no instante da leitura. Percorremos a grade em 3D: as células atravessadas ficam livres; a do retorno fica ocupada. Atrás do obstáculo, aquele feixe não acrescenta informação. Sem retorno, só marcamos livre até o alcance configurado de 4,10 metros. Isso liga transformações rígidas, sensores de distância e grades de ocupação das aulas. Na nossa grade, a atualização é determinística. A posição vem do simulador; não executamos um estimador de pose.
+O método é mapeamento por grade de ocupação. A aula 18, slide 25, apresenta o modelo inverso do laser: antes do retorno há evidência de espaço livre; no retorno há evidência de obstáculo; o que fica atrás não recebe informação desse feixe. Aqui implementamos isso em 3D por ray casting: percorremos as fronteiras dos voxels em ordem, gravando estados determinísticos. Não usamos atualização probabilística por log-odds.
 
 Fonte: Verlab/UFMG, aulas 4 e 5 (transformações); aula 16, slides 22–24: https://drive.google.com/file/d/1cmWfgl2JKZYVbHwoeCSxdnvuy6OXsp36/view ; aula 18, slides 25 e 32–33: https://drive.google.com/file/d/1dvmsh0tcJsHPDyU2QR5MYszkSXD3rSTD/view . Implementação: lidar_scan.py e voxel_map.py.
 
-## 7 · Como o mapa chega aos colegas?
+## 7 · Como os mapas são sincronizados e fundidos?
 
-Reparem no caminho de uma mensagem. Ao completar uma varredura, o drone 2 publica uma cópia do seu próprio mapa, com identificador, versão e posição de referência. Os drones 1 e 3 recebem a mesma versão. Cada receptor guarda a versão mais recente de cada colega e monta a própria visão de planejamento. Num conflito, a observação local tem prioridade. Com três drones, cada rodada registra seis entregas direcionadas. Um controlador Python organiza tudo na mesma máquina. A comunicação aqui é ideal e síncrona. No vídeo, o mapa combinado será o que o drone 1 consegue montar com essas mensagens.
+O Python avança a simulação em passos sincronizados. A cada revolução do LiDAR (5 Hz), cada drone publica seu próprio mapa para os dois pares. O receptor guarda a última versão de cada origem, transforma os centros das células para seu referencial e os converte em índices da grade. Evidência local tem prioridade; nas demais células a evidência ocupada prevalece sobre livre. A comunicação é ideal, sem perdas nem atraso de rede. O vídeo usa erro zero. Em cinco condições históricas aplicamos à cópia recebida um deslocamento de meia célula em x e um giro de aproximadamente 0,72°. Essa perturbação testa alinhamento e não altera a pose usada para voar.
 
 Fonte: src/uav_map_sharing/map_sharing.py; scripts/run_swarm_navigation.py; map-events.jsonl no arquivo de evidências.
 
-## 8 · Como o drone encontra um caminho?
+## 8 · A*: como escolher o próximo voxel?
 
-Primeiro procuramos uma sequência de células livres ligadas à meta. Usamos A estrela em seis direções: avançar ou recuar em cada um dos três eixos. A soma das diferenças em x, y e z guia a busca. Quando ainda não existe caminho conhecido, o drone procura uma fronteira: uma célula livre e alcançável ao lado de espaço desconhecido. Entre as candidatas, prefere a mais próxima da meta. Ele agrupa passos alinhados em segmentos, acelera e freia. Antes de cada movimento, verifica o espaço observado e reserva o volume de movimento entre os drones. Se surge um obstáculo, pode parar e refazer a rota. A aula de espaço de configurações explica por que um corpo com volume precisa de folga; a aula 13 apresenta a busca A estrela. A imagem registra o desvio de três drones numa missão com obstáculos. O voo é cinemático e mantém a atitude fixa. O teto de velocidade equivale a um voxel por volta do LiDAR: 0,513 metro por segundo no protocolo e 1,538 na estação, que usa uma grade mais larga. A aceleração nominal é 0,13 metro por segundo ao quadrado. A checagem de contatos ocorre depois de cada passo, e regiões desconhecidas ao lado da trajetória ainda são uma limitação.
+Imagine seis cubos encostados nas seis faces do voxel atual. O drone pode ir para qualquer vizinho livre que satisfaça a folga. A distância Manhattan soma os valores absolutos das diferenças de índices em x, y e z. Se faltam 2, 1 e 1, serão necessários no mínimo quatro passos. Um obstáculo pode tornar o trajeto mais longo. A* usa passos já percorridos mais essa estimativa. Quando a meta não é alcançável no mapa atual, a busca escolhe uma célula livre alcançável ao lado do desconhecido.
 
 Fonte: Hart, Nilsson e Raphael, 1968, https://doi.org/10.1109/TSSC.1968.300136 ; Yamauchi, 1997, §2, https://doi.org/10.1109/CIRA.1997.613851 . Gráfico: trajetórias registradas, ensaio ocluso de referência, results/swarm_navigation.json. Arquivo occluded_reference.json no pacote de ensaios.
 
@@ -60,13 +60,13 @@ Fonte: Hart, Nilsson e Raphael, 1968, https://doi.org/10.1109/TSSC.1968.300136 ;
 
 ## 10 · O que muda entre as quatro estratégias?
 
-Todos usam o mesmo planejador e a mesma proteção física do corpo. O local só planeja com o que viu. O direto incorpora observações alheias. A terceira estratégia acrescenta uma margem fixa em torno dos obstáculos recebidos. Nossa quarta estratégia usa a geometria do erro: uma rotação pequena desloca muito mais uma parede distante do que uma parede perto de quem a mediu. Somamos a cota de translação ao comprimento da corda correspondente ao erro angular. No protocolo, um voxel mede cerca de dez centímetros. Injetamos meia célula em x e um ângulo que deslocaria meia célula no limite do sensor. A margem adaptativa cresce de aproximadamente cinco para dez centímetros nesse intervalo. Com alinhamento exato, a margem adaptativa extra cai a zero. Isso protege o planejamento contra incerteza, sem corrigir a estimativa da parede.
+Imagine uma parede avistada apenas pelo drone 2. Na estratégia local, o drone 1 ignora o relato. Na direta, inclui a parede na sua grade. Na fixa, além de incluí-la, deixa a mesma margem extra de uma célula para todos os obstáculos recebidos. Na adaptativa, calcula a margem a partir dos limites de erro e da distância de cada obstáculo ao emissor. Em todos os casos, a verificação do tamanho do corpo permanece ativa.
 
 Fonte: A expressão geométrica é a derivação do projeto em map_sharing.py. Parâmetros do protocolo em scripts/run_evaluation.py. Para contexto sobre incerteza de pose, Florence et al. (2018), https://doi.org/10.1109/ICRA.2018.8463195 .
 
-## 11 · Por que a folga depende da distância?
+## 11 · Folga: quanto espaço deixar junto à parede?
 
-Uma guinada em torno da origem do mapa move mais os pontos distantes. A cota é T + 2r sen(θ/2), em que T limita a translação, θ limita a guinada e r é a distância horizontal ao emissor. No protocolo com erro, a translação é meia célula e escolhemos a guinada para deslocar meia célula adicional no horizonte. Com erro zero, o termo extra desaparece. O algoritmo aumenta a folga do planejador; o ponto observado não é corrigido.
+Folga extra é uma distância que o planejador mantém além da proteção normal do corpo. Se o mapa recebido coloca a parede alguns centímetros fora do lugar, essa reserva procura compensar o deslocamento possível. No modo adaptativo a cota é T + 2r sen(θ/2): T limita a translação, θ limita a guinada e r é a distância horizontal ao emissor. No protocolo perturbado, a margem passa de meia célula na origem para uma célula no alcance máximo. O método não corrige a parede no mapa. Com erro declarado zero a margem adaptativa extra desaparece, mas a fixa continua.
 
 Fonte: A expressão geométrica é a derivação do projeto em map_sharing.py. Parâmetros do protocolo em scripts/run_evaluation.py. Para contexto sobre incerteza de pose, Florence et al. (2018), https://doi.org/10.1109/ICRA.2018.8463195 .
 
@@ -82,9 +82,9 @@ Iniciar o segundo vídeo. A câmera do CoppeliaSim e o mapa 3D usam os mesmos in
 
 Fonte: Vídeo incorporado: presentation/simulator_mapping.mp4. Mesmas versões, poses e retornos do vídeo anterior.
 
-## 14 · Os três drones chegaram na estação de campo
+## 14 · Estação de campo: um voo com três drones
 
-As metas ficam 7,38 m à frente e o alcance do LiDAR é 4,10 m. O drone 1 precisou de duas paradas e levou mais tempo. O drone 2 chegou primeiro e o drone 3 fez uma parada. As três aeronaves trocaram 307 versões de mapa com seis entregas por rodada. O último registro de mapa está em 61,20 s, o último drone chegou aos 61,25 s e a simulação encerrou aos 61,30 s.
+Esta demonstração é um único voo de três drones. A média de chegada entre os três foi de 44,95 s; o último chegou aos 61,25 s. A distância média percorrida foi 9,42 m e a média de paradas foi 1 por drone. Não são três repetições independentes.
 
 Fonte: Cena e câmera: scenes/field_station.ttt; presentation/evidence/field_station.zip.
 
@@ -94,15 +94,15 @@ Há três grandezas diferentes. A primeira é a localização do veículo. O con
 
 Fonte: Métrica: scripts/metrics/surface_error.py; presentation/evidence/surface_error.json. Referência de avaliação geométrica: Vizzo et al. (2021), §IV-B, eq. 2, p. 4: https://www.ipb.uni-bonn.de/wp-content/papercite-data/pdf/vizzo2021icra.pdf . A medida apresentada é unilateral.
 
-## 16 · A margem fixa bloqueou uma passagem
+## 16 · Comparação direta: 4 ensaios, 12 missões
 
-Aqui os quatro métodos voaram na mesma geometria oclusa, com três drones, alinhamento exato e limite de 35 segundos. Conservar a mesma cena ajuda a isolar a decisão sobre a margem. As chegadas foram: local 3/3, direta 3/3, fixa 2/3, adaptativa 3/3. A coluna de tempo considera somente quem chegou. Cada execução contém três drones interagindo; portanto, três chegadas não são três repetições independentes. Esses arquivos estão salvos junto com os slides. É possível conferir por drone as posições, as decisões de rota e os contatos. O protocolo mais amplo inclui seis condições. O próximo slide mostra o que esse conjunto acrescenta e qual é a sua limitação. O D3 parou sem rota aos 5,25 s. O log mostra um obstáculo remoto do D1 no veto ao segmento anterior.
+Comparamos quatro estratégias em quatro execuções da mesma cena, uma por estratégia, com três drones em cada. Foram 11 chegadas em 12 missões e nenhum contato. Para tempo e percurso usamos a média aritmética apenas das chegadas. Na fixa entraram D1 (25,30 s) e D2 (21,60 s); a média foi 23,45 s. D3 ficou sem rota e entra na taxa de chegada como falha. Nas outras estratégias os três chegaram em 23,05 s. Esse desenho permite uma comparação descritiva na mesma geometria.
 
 Fonte: Dados primários: presentation/evidence/occluded_trials.zip. Um ensaio simultâneo com três drones por estratégia, resolução 0,10253064785116939 m, limite de 35 s, uma configuração.
 
-## 17 · Qual estratégia chegou mais vezes?
+## 17 · Série histórica: 24 ensaios, 72 missões
 
-No resumo histórico, o direto obteve 18 chegadas em 18 missões. O local chegou em 17: a diferença apareceu com o obstáculo largo. O mapa do colega pode completar uma rota ainda invisível ao próprio drone. Em vários níveis de altura, os dois modos com folga extra chegaram duas vezes em três, enquanto o direto chegou três. Geometricamente, aumentar o obstáculo também estreita o corredor utilizável. Com erro zero, a margem fixa continua presente e a adaptativa desaparece. Nos cinco cenários com erro injetado, a adaptativa e a fixa empataram em chegadas. O modo local permite planejar mesmo sem receber mensagens. A margem fixa é simples quando há uma folga conhecida para toda a cena; a adaptativa permite variar a folga com a distância se as cotas de erro forem confiáveis. Esse conjunto tem só um ensaio por estratégia e condição, e seus registros brutos se perderam. Usamos os totais como evidência descritiva e identificamos separadamente os voos que podem ser recalculados hoje.
+O resumo histórico cobre 24 ensaios: seis condições vezes quatro estratégias. Foram 72 missões individuais, 18 por estratégia. A direta obteve 100% das chegadas, a local e a adaptativa 94,4% e a fixa 88,9%. As 68 chegadas correspondem a 94,4% do total. Há uma execução por combinação, e os três drones compartilham o mesmo voo. Só as contagens foram preservadas, portanto não calculamos médias históricas de tempo ou distância. As quatro reexecuções do slide anterior reproduzem uma dessas condições e são reportadas separadamente.
 
 Fonte: Fonte histórica: article/main.tex, tabela de chegadas, versão da main 36fc33e. São seis condições e um ensaio por condição e estratégia. Arquivos individuais históricos indisponíveis.
 
