@@ -1,9 +1,3 @@
-"""test_flight_control.py: verify frame conversion and kinematic setup.
-
-Author: Vinicius Trindade
-Date:   Nov 20, 2026
-"""
-
 from pathlib import Path
 import sys
 from unittest import TestCase
@@ -18,21 +12,10 @@ from uav_map_sharing.flight_control import (
 
 
 class FlightControlTests(TestCase):
-    """Check body and target commands in both motion modes.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Verify fixed reference transforms and scene setup order.
-    """
+    """Check body and target commands in both motion modes."""
 
     def test_kinematic_command_moves_body_and_target_by_offset(self) -> None:
-        """Move the sensor reference while preserving the mounted offset.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Send the same translated body point to target and drone.
-        @param self - test case
-        """
+        """Move the sensor reference while preserving the mounted offset."""
         sim = Mock(handle_world=-1)
 
         command_reference(
@@ -46,13 +29,7 @@ class FlightControlTests(TestCase):
         ])
 
     def test_dynamic_command_moves_only_the_target(self) -> None:
-        """Leave the stock dynamics in charge of the body response.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Apply the zero-offset body reference only to the target.
-        @param self - test case
-        """
+        """Leave the stock dynamics in charge of the body response."""
         sim = Mock(handle_world=-1)
 
         command_reference(
@@ -65,13 +42,7 @@ class FlightControlTests(TestCase):
         )
 
     def test_kinematic_setup_disables_original_scripts(self) -> None:
-        """Disable only scripts present in the drone tree at setup time.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Preserve the future LiDAR model's acquisition scripts.
-        @param self - test case
-        """
+        """Disable only scripts present in the drone tree at setup time."""
         sim = Mock()
         sim.sceneobject_script = 3
         sim.modelproperty_not_dynamic = 8
@@ -88,13 +59,7 @@ class FlightControlTests(TestCase):
         sim.setModelProperty.assert_called_once_with(1, 10)
 
     def test_scene_disables_drone_before_attaching_lidar(self) -> None:
-        """Set up the drone before its new sensor enters the model tree.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Check the ordering that keeps range scripts enabled.
-        @param self - test case
-        """
+        """Set up the drone before its new sensor enters the model tree."""
         sim = Mock()
         sim.simulation_stopped = 0
         sim.getSimulationState.return_value = 0

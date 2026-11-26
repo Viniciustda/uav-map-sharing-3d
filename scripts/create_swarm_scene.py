@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""create_swarm_scene.py: build a configurable CoppeliaSim UAV scene.
-
-Author: Vinicius Trindade
-Date:   Nov 18, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -32,23 +26,7 @@ def create_scene(
     voxel_resolution: float | None = None,
     lidar_frequency: float = 5.0,
 ) -> dict:
-    """Load separate stock quadcopters and VPL-16 sensors into one scene.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Build a small multi-drone scene from installed CoppeliaSim models.
-    @param coppelia_root - root of the installed simulator
-    @param output - saved scene path inside this repository
-    @param drone_count - number of independent quadcopters
-    @param scenario - open, occluded, multi-height or exploration layout
-    @param obstacle_width_widths - obstacle lateral size in drone widths
-    @param lateral_start_offset_widths - lateral start offset from each lane
-    @param motion_model - stock dynamics or fixed-attitude kinematic motion
-    @param sensor_range_widths - radial sensor horizon in measured UAV widths
-    @param voxel_resolution - optional mapping voxel edge for ray spacing
-    @param lidar_frequency - sensor rotations per second, stock default 5 Hz
-    @return measured model width and created drone positions
-    """
+    """Load separate stock quadcopters and VPL-16 sensors into one scene."""
     if drone_count < 1:
         raise ValueError("drone_count must be positive")
     if motion_model not in ("dynamic", "kinematic"):
@@ -176,12 +154,7 @@ def create_scene(
 
 
 def main() -> None:
-    """Read scene settings and save the resulting scene.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Create a configurable swarm scene through ZeroMQ.
-    """
+    """Read scene settings and save the resulting scene."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--coppelia-root", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)

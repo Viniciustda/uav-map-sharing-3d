@@ -1,9 +1,3 @@
-"""Record simulator images, LiDAR returns and surveyed meshes for a field flight.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 24, 2026
-"""
-
 from __future__ import annotations
 
 import json
@@ -20,13 +14,7 @@ RAY_BINS = 32
 
 
 def camera_matrix(eye: tuple, aim: tuple) -> list:
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Build the simulator optical frame with upward vertical projection.
-    @param eye - camera world position
-    @param aim - target world point
-    @return flattened row-major 3 by 4 optical-to-world transform
-    """
+    """Build the simulator optical frame with upward vertical projection."""
     forward = [end - start for start, end in zip(eye, aim)]
     length = sqrt(sum(value ** 2 for value in forward))
     forward = [value / length for value in forward]
@@ -40,13 +28,7 @@ def camera_matrix(eye: tuple, aim: tuple) -> list:
 
 
 def survey_surface(sim: object, handle: int) -> dict:
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Transform the simulator's collision shape mesh to world coordinates.
-    @param sim - connected CoppeliaSim API
-    @param handle - stationary scene shape
-    @return world vertices and zero-based triangle indices for the shape
-    """
+    """Transform the simulator's collision shape mesh to world coordinates."""
     vertices, indices, _ = sim.getShapeMesh(handle)
     matrix = sim.getObjectMatrix(handle, sim.handle_world)
     world = [
@@ -63,15 +45,7 @@ class FlightCapture:
 
     def __init__(self, sim: object, directory: Path, resolution: float,
                  surfaces: list[int]) -> None:
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Reserve a new recording and prepare a native vision sensor.
-        @param self - flight recorder
-        @param sim - connected CoppeliaSim API
-        @param directory - new capture directory
-        @param resolution - voxel edge in meters
-        @param surfaces - actual shape handles used for the reference survey
-        """
+        """Reserve a new recording and prepare a native vision sensor."""
         from PIL import Image
 
         self.image_type = Image
@@ -98,15 +72,7 @@ class FlightCapture:
 
     def observe(self, identifier: int, origin: tuple, hits: list,
                 voxel_map: object) -> None:
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Measure voxel quantization and retain actual beams by azimuth.
-        @param self - flight recorder
-        @param identifier - one-based observing UAV
-        @param origin - optical position at acquisition
-        @param hits - static world endpoints accepted by the mapper
-        @param voxel_map - map owning the quantization transform
-        """
+        """Measure voxel quantization and retain actual beams by azimuth."""
         bins = self.bins.setdefault(identifier, {})
         for hit in hits:
             center = voxel_map.center_of(voxel_map.cell_at(hit))
@@ -124,15 +90,7 @@ class FlightCapture:
 
     def publish(self, sim: object, states: list, version: int,
                 seconds: float) -> None:
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Save a native camera image and the accepted beams for this scan.
-        @param self - flight recorder
-        @param sim - connected CoppeliaSim API
-        @param states - UAV states immediately after publication
-        @param version - shared map snapshot sequence
-        @param seconds - mission clock at publication
-        """
+        """Save a native camera image and the accepted beams for this scan."""
         sim.handleVisionSensor(self.camera)
         pixels, size = sim.getVisionSensorImg(self.camera)
         photo = self.image_type.frombytes("RGB", tuple(size), pixels)

@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Capture the stock Quadcopter and its mounted VPL-16 from the seminar scene.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 25, 2026
-"""
-
 import argparse
 from pathlib import Path
 
@@ -18,10 +12,7 @@ from uav_map_sharing.simulator_session import (
 
 
 def main() -> None:
-    """@author Gustavo Ferreira Dias
-    @date Nov 25, 2026
-    @brief Render UAV 1 and its mounted sensor from an unsaved scene instance.
-    """
+    """Render UAV 1 and its mounted sensor from an unsaved scene instance."""
     parser = argparse.ArgumentParser(description=__doc__)
     add_session_arguments(parser)
     parser.add_argument("--scene", type=Path, default=Path("scenes/field_station.ttt"))

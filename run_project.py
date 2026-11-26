@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""run_project.py: start the default three-UAV navigation trial.
-
-Author: Vinicius Trindade
-Date:   Nov 19, 2026
-"""
-
 from importlib import import_module
 import os
 from pathlib import Path
@@ -12,12 +6,7 @@ import sys
 
 
 def main() -> None:
-    """Launch the simulator runner with documented trial defaults.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Keep the project runnable from one Python script.
-    """
+    """Launch the simulator runner with documented trial defaults."""
     root = Path(__file__).resolve().parent
     try:
         import_module("coppeliasim_zmqremoteapi_client")

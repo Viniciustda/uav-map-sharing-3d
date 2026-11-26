@@ -1,9 +1,3 @@
-"""test_peer_avoidance.py: verify simultaneous UAV motion reservations.
-
-Author: Vinicius Trindade
-Date:   Nov 20, 2026
-"""
-
 from pathlib import Path
 from types import SimpleNamespace
 import sys
@@ -17,21 +11,10 @@ from uav_map_sharing.peer_avoidance import reserve_motions
 
 
 class PeerAvoidanceTests(TestCase):
-    """Check collision decisions for representative body trajectories.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Cover reservations, touching and invalid geometry.
-    """
+    """Check collision decisions for representative body trajectories."""
 
     def test_crossing_paths_hold_the_later_uav(self) -> None:
-        """Reserve a crossing that is clear of the later start position.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Let the first UAV cross and hold the conflicting second UAV.
-        @param self - test case
-        """
+        """Reserve a crossing that is clear of the later start position."""
         starts = [(-1, 0, 1), (0, -1, 1)]
         proposed = [(1, 0, 1), (0, 1, 1)]
         extents = [(0.1, 0.1, 0.1)] * 2
@@ -42,13 +25,7 @@ class PeerAvoidanceTests(TestCase):
         self.assertEqual(held, [1])
 
     def test_moving_apart_does_not_conflict(self) -> None:
-        """Approve both bodies when their separation increases.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Avoid a whole-swept-box false positive.
-        @param self - test case
-        """
+        """Approve both bodies when their separation increases."""
         starts = [(-1, 0, 1), (1, 0, 1)]
         proposed = [(-2, 0, 1), (2, 0, 1)]
         extents = [(0.25, 0.25, 0.25)] * 2
@@ -57,13 +34,7 @@ class PeerAvoidanceTests(TestCase):
                          (proposed, []))
 
     def test_same_crossing_point_at_different_times_is_safe(self) -> None:
-        """Approve two paths that visit their intersection at different times.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Check relative motion instead of intersecting swept boxes.
-        @param self - test case
-        """
+        """Approve two paths that visit their intersection at different times."""
         starts = [(-2, 0, 1), (0, -1, 1)]
         proposed = [(2, 0, 1), (0, 3, 1)]
         extents = [(0.1, 0.1, 0.1)] * 2
@@ -72,13 +43,7 @@ class PeerAvoidanceTests(TestCase):
                          (proposed, []))
 
     def test_stationary_teammate_blocks_a_move(self) -> None:
-        """Protect a held teammate from a body that moves toward it.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Count boundary contact with a stationary body as conflict.
-        @param self - test case
-        """
+        """Protect a held teammate from a body that moves toward it."""
         starts = [(0, 0, 1), (2, 0, 1)]
         proposed = [(1.5, 0, 1), starts[1]]
         extents = [(0.25, 0.25, 0.25)] * 2
@@ -87,13 +52,7 @@ class PeerAvoidanceTests(TestCase):
                          (starts, [0]))
 
     def test_crossing_xy_paths_at_different_heights(self) -> None:
-        """Approve horizontal crossings separated in altitude.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Keep the vertical body extent in the collision decision.
-        @param self - test case
-        """
+        """Approve horizontal crossings separated in altitude."""
         starts = [(-1, 0, 1), (0, -1, 2)]
         proposed = [(1, 0, 1), (0, 1, 2)]
         extents = [(0.1, 0.1, 0.2)] * 2
@@ -102,13 +61,7 @@ class PeerAvoidanceTests(TestCase):
                          (proposed, []))
 
     def test_head_on_route_holds_both_bodies(self) -> None:
-        """Accept a safe deadlock when both paths end at the other start.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Do not resolve a head-on swap by allowing body contact.
-        @param self - test case
-        """
+        """Accept a safe deadlock when both paths end at the other start."""
         starts = [(0, 0, 1), (2, 0, 1)]
         proposed = [(2, 0, 1), (0, 0, 1)]
         extents = [(0.25, 0.25, 0.25)] * 2
@@ -117,13 +70,7 @@ class PeerAvoidanceTests(TestCase):
                          (starts, [0, 1]))
 
     def test_rejects_initial_contact(self) -> None:
-        """Reject an initial state already touching at body boundaries.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Surface an unsafe starting layout before reservation.
-        @param self - test case
-        """
+        """Reject an initial state already touching at body boundaries."""
         with self.assertRaisesRegex(ValueError, "initial UAV"):
             reserve_motions(
                 [(0, 0, 1), (0.5, 0, 1)],
@@ -132,13 +79,7 @@ class PeerAvoidanceTests(TestCase):
             )
 
     def test_rejects_invalid_input_geometry(self) -> None:
-        """Reject mismatched, nonfinite and negative inputs.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Require one finite body box for each motion.
-        @param self - test case
-        """
+        """Reject mismatched, nonfinite and negative inputs."""
         with self.assertRaises(ValueError):
             reserve_motions([(0, 0, 1)], [], [(1, 1, 1)])
         with self.assertRaises(ValueError):
@@ -149,21 +90,10 @@ class PeerAvoidanceTests(TestCase):
 
 
 class SwarmReservationTests(TestCase):
-    """Check that reservations gate simulator commands.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Verify a held UAV stays in place and can restart its segment.
-    """
+    """Check that reservations gate simulator commands."""
 
     def test_conflicting_reference_is_held_and_ramped_from_current_pose(self) -> None:
-        """Apply approved endpoints only after the shared reservation.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Preserve the held segment and reset its profile start time.
-        @param self - test case
-        """
+        """Apply approved endpoints only after the shared reservation."""
         sim = Mock(handle_world=-1)
         starts = [(-1, 0, 1), (0, -1, 1)]
         proposed = [(1, 0, 1), (0, 1, 1)]

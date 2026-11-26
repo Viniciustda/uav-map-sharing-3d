@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""measure_turn_response.py: measure braking at a planned x-axis turn.
-
-Author: Vinicius Trindade
-Date:   Nov 18, 2026
-"""
-
 import argparse
 import json
 from math import ceil, isfinite, sqrt
@@ -20,16 +14,7 @@ from uav_map_sharing.simulator_session import (
 
 def summarize_braking(samples: list[dict], turn_x: float,
                       hold_start_x: float) -> dict:
-    """Summarize the x-axis motion after the turn target becomes fixed.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Measure the largest advance and the first velocity reversal.
-    @param samples - consecutive samples after the fixed target command
-    @param turn_x - commanded x coordinate at the turn
-    @param hold_start_x - measured x coordinate before the fixed command
-    @return braking outcome and measured x-axis distances
-    """
+    """Summarize the x-axis motion after the turn target becomes fixed."""
     if not samples:
         raise ValueError("at least one hold sample is required")
     peak_x = max(
@@ -55,18 +40,7 @@ def summarize_braking(samples: list[dict], turn_x: float,
 
 def measure(turn_x: float, duration: float, lidar_frequency: float,
             maximum_speed: float, acceleration: float) -> dict:
-    """Fly an x-only approach and hold the first turn's x coordinate.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Isolate the stock Quadcopter's x-axis braking response.
-    @param turn_x - measured x coordinate of the planned first turn
-    @param duration - observation time after the target becomes fixed
-    @param lidar_frequency - installed sensor rotation frequency
-    @param maximum_speed - reference profile speed limit
-    @param acceleration - reference profile acceleration
-    @return approach samples, hold samples, and braking measurements
-    """
+    """Fly an x-only approach and hold the first turn's x coordinate."""
     if any(not isfinite(value) or value <= 0 for value in (
         duration, lidar_frequency, maximum_speed, acceleration,
     )) or not isfinite(turn_x):
@@ -156,12 +130,7 @@ def measure(turn_x: float, duration: float, lidar_frequency: float,
 
 
 def main() -> None:
-    """Open the saved prototype and write one turn-braking report.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Record a reproducible x-only approach to the first turn.
-    """
+    """Open the saved prototype and write one turn-braking report."""
     parser = argparse.ArgumentParser(description=__doc__)
     add_session_arguments(parser)
     parser.add_argument("--turn-x", type=float, required=True)

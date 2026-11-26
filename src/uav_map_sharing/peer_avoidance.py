@@ -1,9 +1,3 @@
-"""peer_avoidance.py: reserve simultaneous UAV moves without body overlap.
-
-Author: Vinicius Trindade
-Date:   Nov 20, 2026
-"""
-
 from math import isfinite
 
 from .voxel_map import Point3D
@@ -13,19 +7,7 @@ def _motions_conflict(
     first_start: Point3D, first_end: Point3D, first_extent: Point3D,
     second_start: Point3D, second_end: Point3D, second_extent: Point3D,
 ) -> bool:
-    """Find overlap of two moving body boxes at a common time.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Intersect the relative line with summed body extents.
-    @param first_start - first body center before the step
-    @param first_end - first proposed body center after the step
-    @param first_extent - first box half-sizes along the world axes
-    @param second_start - second body center before the step
-    @param second_end - second proposed body center after the step
-    @param second_extent - second box half-sizes along the world axes
-    @return whether the boxes touch during the simultaneous step
-    """
+    """Find overlap of two moving body boxes at a common time."""
     earliest = 0.0
     latest = 1.0
     for first_before, first_after, first_size, second_before, second_after, second_size in zip(
@@ -54,17 +36,7 @@ def reserve_motions(
     starts: list[Point3D], proposed: list[Point3D],
     extents: list[Point3D],
 ) -> tuple[list[Point3D], list[int]]:
-    """Approve body trajectories in increasing UAV ID order.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Hold a lower-priority move if continuous body paths touch.
-    @param starts - current body centers in increasing UAV ID order
-    @param proposed - corresponding proposed centers after one time step
-    @param extents - corresponding horizontal radii and vertical half-heights
-    @return approved endpoints and indices held by a conflicting reservation
-    @note A head-on conflict may hold both UAVs until their routes change.
-    """
+    """Approve body trajectories in increasing UAV ID order."""
     if len(starts) != len(proposed) or len(starts) != len(extents):
         raise ValueError("starts, proposed endpoints and extents must match")
     for center, endpoint, extent in zip(starts, proposed, extents):

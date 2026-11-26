@@ -1,9 +1,3 @@
-"""test_swarm_planning_events.py: verify recorded route decisions.
-
-Author: Vinicius Trindade
-Date:   Nov 19, 2026
-"""
-
 from pathlib import Path
 import json
 import sys
@@ -20,23 +14,10 @@ from uav_map_sharing.voxel_map import VoxelMap
 
 
 class SwarmPlanningEventTests(TestCase):
-    """Check that plan records match the route sent to the controller.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Cover known, frontier and unavailable routes.
-    """
+    """Check that plan records match the route sent to the controller."""
 
     def make_state(self, goal: tuple[float, float, float]) -> DroneState:
-        """Create a planner state without a simulator process.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Supply the current pose and map to the real planner.
-        @param self - test case
-        @param goal - exact mission destination
-        @return drone state used by one planning decision
-        """
+        """Create a planner state without a simulator process."""
         return DroneState(
             identifier=1, drone=1, target=2, sensor=3, parts=4,
             goal=goal, radius=0.0, half_height=0.0,
@@ -45,13 +26,7 @@ class SwarmPlanningEventTests(TestCase):
         )
 
     def test_known_route_records_exact_goal(self) -> None:
-        """Preserve the off-center goal in the chosen route.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Match the event route to the controller waypoints.
-        @param self - test case
-        """
+        """Preserve the off-center goal in the chosen route."""
         voxel_map = VoxelMap(1.0, {(0, 0, 0), (1, 0, 0)})
         goal = (1.2, 0.2, 0.2)
         state = self.make_state(goal)
@@ -65,13 +40,7 @@ class SwarmPlanningEventTests(TestCase):
         self.assertEqual(event["seconds"], 4.0)
 
     def test_frontier_and_unavailable_route_records(self) -> None:
-        """Keep a frontier choice distinct from having no safe route.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Record the selected frontier and empty-route outcome.
-        @param self - test case
-        """
+        """Keep a frontier choice distinct from having no safe route."""
         goal = (3.2, 0.2, 0.2)
         frontier_map = VoxelMap(1.0, {(0, 0, 0), (1, 0, 0)})
         frontier_state = self.make_state(goal)
@@ -91,13 +60,7 @@ class SwarmPlanningEventTests(TestCase):
         self.assertEqual(isolated_state.planning_events[0]["route"], [])
 
     def test_incremental_record_survives_without_final_result(self) -> None:
-        """Write a planning decision before the mission result exists.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Preserve route evidence when a long run later times out.
-        @param self - test case
-        """
+        """Write a planning decision before the mission result exists."""
         voxel_map = VoxelMap(1.0, {(0, 0, 0), (1, 0, 0)})
         goal = (3.2, 0.2, 0.2)
         state = self.make_state(goal)
@@ -111,13 +74,7 @@ class SwarmPlanningEventTests(TestCase):
         self.assertEqual(json.loads(written)["uav_id"], 1)
 
     def test_programmatic_run_rejects_event_path_outside_results(self) -> None:
-        """Apply the output boundary without using the command-line parser.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Reject an event destination outside the project results.
-        @param self - test case
-        """
+        """Apply the output boundary without using the command-line parser."""
         alignment = AlignmentError((0.0, 0.0, 0.0), 0.0, 0.0, 0.0)
         with self.assertRaisesRegex(ValueError, "inside results"):
             run(

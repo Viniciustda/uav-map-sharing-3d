@@ -1,9 +1,3 @@
-"""test_swarm_cleanup.py: verify simulator shutdown after swarm runs.
-
-Author: Vinicius Trindade
-Date:   Nov 19, 2026
-"""
-
 from pathlib import Path
 import sys
 from unittest import TestCase
@@ -16,23 +10,10 @@ from uav_map_sharing.map_sharing import AlignmentError, Strategy
 
 
 class SwarmCleanupTests(TestCase):
-    """Check normal and timed-out simulator cleanup.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Preserve timeout errors and stop successful runs.
-    """
+    """Check normal and timed-out simulator cleanup."""
 
     def run_stub(self, timeout: bool) -> tuple[Mock, dict | None]:
-        """Run the swarm entry point with a short mocked simulator cycle.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Reach the success or timeout cleanup branch without a GUI.
-        @param self - test case
-        @param timeout - whether the first simulator step raises
-        @return simulator mock and optional successful result
-        """
+        """Run the swarm entry point with a short mocked simulator cycle."""
         client = Mock()
         sim = client.require.return_value
         sim.handle_world = -1
@@ -63,24 +44,12 @@ class SwarmCleanupTests(TestCase):
         return sim, result
 
     def test_success_stops_simulation(self) -> None:
-        """Stop the simulator when a mission returns normally.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Verify successful public run cleanup.
-        @param self - test case
-        """
+        """Stop the simulator when a mission returns normally."""
         sim, result = self.run_stub(False)
         self.assertEqual(result["drones"][0]["status"], "time_limit")
         sim.stopSimulation.assert_called_once_with()
 
     def test_timeout_keeps_original_error(self) -> None:
-        """Leave the failed socket to the owning session on timeout.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Preserve the wall-limit error from a blocked step.
-        @param self - test case
-        """
+        """Leave the failed socket to the owning session on timeout."""
         with self.assertRaisesRegex(TimeoutError, "wall limit"):
             self.run_stub(True)

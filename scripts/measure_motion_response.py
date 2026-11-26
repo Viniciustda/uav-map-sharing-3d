@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""measure_motion_response.py: measure the stock drone's response to a position step.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 18, 2026
-"""
-
 import argparse
 import json
 from math import ceil, isfinite
@@ -19,17 +13,7 @@ from uav_map_sharing.simulator_session import (
 
 def measure(axis: str, displacement: float, duration: float,
             lidar_frequency: float) -> dict:
-    """Sample the response along one axis in the saved prototype.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 18, 2026
-    @brief Measure peak speed and average braking deceleration after a step.
-    @param axis - world-coordinate axis of the displacement
-    @param displacement - positive position step in meters
-    @param duration - observation interval in simulated seconds
-    @param lidar_frequency - sensor rotation frequency in hertz
-    @return step parameters, position samples and measured response
-    """
+    """Sample the response along one axis in the saved prototype."""
     if any(not isfinite(value) or value <= 0
            for value in (displacement, duration, lidar_frequency)):
         raise ValueError("step, duration and LiDAR frequency must be positive")
@@ -83,12 +67,7 @@ def measure(axis: str, displacement: float, duration: float,
 
 
 def main() -> None:
-    """Run one position-step calibration in a fresh simulation.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 18, 2026
-    @brief Record the measured limits and the trajectory used to obtain them.
-    """
+    """Run one position-step calibration in a fresh simulation."""
     parser = argparse.ArgumentParser(description=__doc__)
     add_session_arguments(parser)
     parser.add_argument("--axis", choices=("x", "y", "z"), required=True)

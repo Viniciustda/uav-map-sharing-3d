@@ -1,9 +1,3 @@
-"""path_planner.py: find collision-free routes through known 3D cells.
-
-Author: Vinicius Trindade
-Date:   Nov 17, 2026
-"""
-
 from __future__ import annotations
 
 from bisect import bisect_left
@@ -24,23 +18,13 @@ AXIS_STEPS: tuple[Cell3D, ...] = (
 
 @dataclass(frozen=True)
 class BoxClearance:
-    """Conservative axis-aligned extent around a UAV center.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Inflate occupied voxels by horizontal and vertical body extents.
-    """
+    """Conservative axis-aligned extent around a UAV center."""
 
     horizontal: float
     vertical: float
 
     def __post_init__(self) -> None:
-        """Validate the measured extents.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Reject negative or nonfinite body extents.
-        """
+        """Validate the measured extents."""
         if any(not isfinite(value) or value < 0
                for value in (self.horizontal, self.vertical)):
             raise ValueError("body clearances must be finite and nonnegative")
@@ -50,43 +34,21 @@ Clearance = float | BoxClearance
 
 
 def _clearance_extent(clearance: Clearance) -> float:
-    """Return a bound for nearby-voxel search.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Use the largest dimension of either clearance model.
-    @param clearance - spherical distance or body-box extents
-    @return maximum clearance in meters
-    """
+    """Return a bound for nearby-voxel search."""
     if isinstance(clearance, BoxClearance):
         return max(clearance.horizontal, clearance.vertical)
     return clearance
 
 
 def _valid_clearance(clearance: Clearance) -> bool:
-    """Check one obstacle clearance value.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Accept validated body boxes or nonnegative scalar distances.
-    @param clearance - obstacle-specific safety extent
-    @return whether the clearance can be used by the planner
-    """
+    """Check one obstacle clearance value."""
     if isinstance(clearance, BoxClearance):
         return True
     return isinstance(clearance, (int, float)) and isfinite(clearance) and clearance >= 0
 
 
 def _heuristic(cell: Cell3D, goal: Cell3D) -> int:
-    """Estimate remaining steps on a six-connected voxel grid.
-
-    @author Vinicius Trindade
-    @date Nov 17, 2026
-    @brief Compute Manhattan distance as an admissible A* heuristic.
-    @param cell - current voxel index
-    @param goal - destination voxel index
-    @return lower bound on the number of grid steps
-    """
+    """Estimate remaining steps on a six-connected voxel grid."""
     return sum(abs(last - first) for first, last in zip(cell, goal))
 
 
@@ -96,14 +58,7 @@ class _ObstacleRows:
     def __init__(
         self, clearances: dict[Cell3D, Clearance], resolution: float,
     ) -> None:
-        """Index occupied rows for repeated center-clearance tests.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 22, 2026
-        @brief Keep each occupied x coordinate sorted within its row.
-        @param clearances - required clearance for each occupied voxel
-        @param resolution - voxel edge length in meters
-        """
+        """Index occupied rows for repeated center-clearance tests."""
         self.clearances = clearances
         self.resolution = resolution
         self.layers: dict[int, dict[int, list[int]]] = {}
@@ -116,14 +71,7 @@ class _ObstacleRows:
                 row.sort()
 
     def allows(self, cell: Cell3D) -> bool:
-        """Test the center against occupied voxels in nearby rows.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 22, 2026
-        @brief Skip empty rows while preserving each voxel's clearance rule.
-        @param cell - candidate voxel index
-        @return whether the candidate has sufficient clearance
-        """
+        """Test the center against occupied voxels in nearby rows."""
         cx, cy, cz = cell
         radius = self.radius
         resolution = self.resolution
@@ -159,18 +107,7 @@ def plan_known_route(
     clearance_meters: float,
     minimum_altitude: float | None = None,
 ) -> list[Point3D] | None:
-    """Find a route using only confirmed free voxels.
-
-    @author Vinicius Trindade
-    @date Nov 17, 2026
-    @brief Run A* over the six-connected known-free voxel graph.
-    @param voxel_map - occupancy map used for planning
-    @param start - starting world point, in meters
-    @param goal - destination world point, in meters
-    @param clearance_meters - required center-to-obstacle clearance
-    @param minimum_altitude - optional lower bound for a route center
-    @return ordered voxel centers, or None when no known route exists
-    """
+    """Find a route using only confirmed free voxels."""
     if not isfinite(clearance_meters) or clearance_meters < 0:
         raise ValueError("clearance_meters must be finite and nonnegative")
 
@@ -189,18 +126,7 @@ def plan_with_clearances(
     obstacle_clearances: dict[Cell3D, Clearance],
     minimum_altitude: float | None = None,
 ) -> list[Point3D] | None:
-    """Find a known-space route with obstacle-specific margins.
-
-    @author Vinicius Trindade
-    @date Nov 17, 2026
-    @brief Run A* with the same graph and per-obstacle clearance rules.
-    @param voxel_map - known-free and occupied voxel map
-    @param start - starting world point, in meters
-    @param goal - destination world point, in meters
-    @param obstacle_clearances - clearance for each occupied voxel
-    @param minimum_altitude - optional lower bound for a route center
-    @return ordered voxel centers, or None when no known route exists
-    """
+    """Find a known-space route with obstacle-specific margins."""
     if set(obstacle_clearances) != voxel_map.occupied_cells:
         raise ValueError("each occupied voxel needs one clearance")
     if any(not _valid_clearance(clearance)
@@ -275,18 +201,7 @@ def plan_to_frontier(
     obstacle_clearances: dict[Cell3D, Clearance],
     minimum_altitude: float | None = None,
 ) -> list[Point3D] | None:
-    """Find a reachable known-free cell beside unknown space.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Select a safe frontier closest to the requested destination.
-    @param voxel_map - current known-free and occupied grid
-    @param start - drone position in world meters
-    @param goal - desired final position in world meters
-    @param obstacle_clearances - required margin for each occupied cell
-    @param minimum_altitude - optional lower bound for a route center
-    @return route to another frontier, or None when no safe move is available
-    """
+    """Find a reachable known-free cell beside unknown space."""
     if set(obstacle_clearances) != voxel_map.occupied_cells:
         raise ValueError("each occupied voxel needs one clearance")
     if any(not _valid_clearance(clearance)
@@ -356,18 +271,7 @@ def segment_is_safe(
     obstacle_clearances: dict[Cell3D, Clearance],
     minimum_altitude: float | None = None,
 ) -> bool:
-    """Check free cells and physical clearance along a motion segment.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Revalidate a direct move against the measured obstacle volumes.
-    @param voxel_map - latest occupancy grid
-    @param start - current drone position
-    @param end - active waypoint
-    @param obstacle_clearances - required margins for occupied cells
-    @param minimum_altitude - optional lower bound for cell centers
-    @return whether every crossed cell is free and clears known obstacles
-    """
+    """Check free cells and physical clearance along a motion segment."""
     if set(obstacle_clearances) != voxel_map.occupied_cells:
         raise ValueError("each occupied voxel needs one clearance")
     if any(not _valid_clearance(value)
@@ -413,18 +317,7 @@ def obstacle_intersects_segment(
     start: Point3D, end: Point3D, cell: Cell3D,
     resolution: float, clearance: Clearance,
 ) -> bool:
-    """Check whether one occupied voxel blocks a swept centerline.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Use the same obstacle geometry for safety and event provenance.
-    @param start - first segment endpoint in world meters
-    @param end - second segment endpoint in world meters
-    @param cell - occupied voxel index
-    @param resolution - voxel edge length in meters
-    @param clearance - scalar or body-box safety extent
-    @return whether the segment touches the inflated occupied voxel
-    """
+    """Check whether one occupied voxel blocks a swept centerline."""
     if isinstance(clearance, BoxClearance):
         return _segment_intersects_inflated_box(
             start, end, cell, resolution, clearance,
@@ -438,18 +331,7 @@ def _segment_intersects_inflated_box(
     start: Point3D, end: Point3D, cell: Cell3D,
     resolution: float, clearance: BoxClearance,
 ) -> bool:
-    """Check a segment against an occupied voxel expanded by the UAV body.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Intersect the centerline with a conservative swept-body box.
-    @param start - first segment endpoint in world meters
-    @param end - second segment endpoint in world meters
-    @param cell - occupied voxel index
-    @param resolution - voxel edge length in meters
-    @param clearance - horizontal and vertical body extents
-    @return whether the swept body touches the occupied voxel
-    """
+    """Check a segment against an occupied voxel expanded by the UAV body."""
     entry = 0.0
     exit_time = 1.0
     margins = (clearance.horizontal, clearance.horizontal,
@@ -474,17 +356,7 @@ def _segment_intersects_inflated_box(
 def _segment_box_distance_squared(
     start: Point3D, end: Point3D, cell: Cell3D, resolution: float,
 ) -> float:
-    """Find the minimum squared distance from a segment to a voxel volume.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Minimize piecewise quadratic point-to-box distance on a segment.
-    @param start - first segment endpoint in world coordinates
-    @param end - second segment endpoint in world coordinates
-    @param cell - occupied voxel index
-    @param resolution - voxel edge length in meters
-    @return minimum squared Euclidean distance in square meters
-    """
+    """Find the minimum squared distance from a segment to a voxel volume."""
     lower = tuple(index * resolution for index in cell)
     upper = tuple(bound + resolution for bound in lower)
     direction = tuple(last - first for first, last in zip(start, end))
@@ -498,14 +370,7 @@ def _segment_box_distance_squared(
     ordered = sorted(times)
 
     def squared_distance(time: float) -> float:
-        """Measure point-to-box distance at one segment time.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Clamp each coordinate to the voxel volume.
-        @param time - segment fraction from zero to one
-        @return squared distance to the voxel volume
-        """
+        """Measure point-to-box distance at one segment time."""
         return sum(
             max(low - (first + time * delta), 0,
                 (first + time * delta) - high) ** 2

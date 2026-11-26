@@ -1,9 +1,3 @@
-"""test_simulator_session.py: check CoppeliaSim startup readiness.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 18, 2026
-"""
-
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -18,13 +12,7 @@ class SessionStartupTests(TestCase):
     """Distinguish a listening TCP socket from a working simulator API."""
 
     def test_native_and_wrapped_launch_arguments(self) -> None:
-        """Check both launch modes without opening a simulator.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 22, 2026
-        @brief Verify display credentials, runtime paths and scene forwarding.
-        @param self - test case
-        """
+        """Check both launch modes without opening a simulator."""
         with TemporaryDirectory() as directory:
             root = Path(directory)
             runtime = root / "runtime"
@@ -53,13 +41,7 @@ class SessionStartupTests(TestCase):
                     self.assertEqual(env["XAUTHORITY"], str(authority))
 
     def test_exit_after_port_opens_is_reported_during_startup(self) -> None:
-        """Fail startup when the simulator exits before the first RPC reply.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 18, 2026
-        @brief Exercise the interval between binding the port and serving RPC.
-        @param self - test case
-        """
+        """Fail startup when the simulator exits before the first RPC reply."""
         process = Mock()
         process.poll.side_effect = [None, 0]
         probe = Mock()

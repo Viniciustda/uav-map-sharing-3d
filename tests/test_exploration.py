@@ -1,9 +1,3 @@
-"""Verify exploration geometry, map exchange, and route provenance.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 23, 2026
-"""
-
 import json
 from pathlib import Path
 import sys
@@ -25,13 +19,7 @@ class ExplorationTests(TestCase):
     """Check observation provenance without starting a simulator."""
 
     def test_course_uses_model_width_and_distinct_destinations(self) -> None:
-        """Check floor placement and the ordered lateral goal offsets.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 23, 2026
-        @brief Keep collision geometry, world dimensions and goals consistent.
-        @param self - test case
-        """
+        """Check floor placement and the ordered lateral goal offsets."""
         width = 0.4
         obstacles = exploration_course.geometry(width)
         names = {item["name"] for item in obstacles}
@@ -50,13 +38,7 @@ class ExplorationTests(TestCase):
         self.assertGreater(goals[2][1], 8 * width)
 
     def test_exchange_records_changes_and_recipients(self) -> None:
-        """Observe a newly occupied voxel displacing prior free evidence.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 23, 2026
-        @brief Verify incremental maps and zero-error source novelty.
-        @param self - test case
-        """
+        """Observe a newly occupied voxel displacing prior free evidence."""
         first = (0, 0, 0)
         changed = (1, 0, 0)
         peer_cell = (2, 0, 0)
@@ -102,13 +84,7 @@ class ExplorationTests(TestCase):
         )
 
     def test_route_counts_peer_only_confirmed_cells(self) -> None:
-        """Compare evidence along a known route to the receiver's local map.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 23, 2026
-        @brief Count only peer observations used by the exact planning view.
-        @param self - test case
-        """
+        """Compare evidence along a known route to the receiver's local map."""
         position = (0.5, 0.5, 0.5)
         goal = (2.5, 0.5, 0.5)
         local_map = VoxelMap(1.0, {(0, 0, 0)})

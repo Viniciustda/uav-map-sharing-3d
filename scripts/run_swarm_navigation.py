@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""run_swarm_navigation.py: fly a configurable swarm with shared 3D maps.
-
-Author: Vinicius Trindade
-Date:   Nov 19, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -48,12 +42,7 @@ from uav_map_sharing.voxel_map import Point3D, VoxelMap
 
 @dataclass
 class DroneState:
-    """Navigation and measurement state for one simulated UAV.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Keep separate control targets, local maps and route progress.
-    """
+    """Navigation and measurement state for one simulated UAV."""
 
     identifier: int
     drone: int
@@ -103,15 +92,7 @@ class DroneState:
 
 def _observe_static(sim: object, state: DroneState,
                     states: list[DroneState]) -> None:
-    """Integrate only returns not belonging to another moving UAV.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Keep teammate bodies out of the stationary occupancy layer.
-    @param sim - CoppeliaSim remote API proxy
-    @param state - observing UAV
-    @param states - all UAVs at the current simulation step
-    """
+    """Integrate only returns not belonging to another moving UAV."""
     teammate_envelopes = [
         (body_position(other.position, other.reference_offset),
          other.radius, other.body_half_height or other.half_height)
@@ -141,17 +122,7 @@ def _exchange(states: list[DroneState], version: int,
               alignment: AlignmentError,
               recorder: MapEventRecorder | None = None,
               seconds: float = 0.0) -> None:
-    """Publish one current local-map snapshot to every other UAV.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Apply alignment error only to received map data.
-    @param states - all participating UAVs
-    @param version - increasing snapshot version
-    @param alignment - actual received-map offset and declared bounds
-    @param recorder - optional map event writer
-    @param seconds - elapsed simulation time at the exchange
-    """
+    """Publish one current local-map snapshot to every other UAV."""
     snapshots = [
         MapSnapshot.from_map(
             state.identifier, version, state.store.local_map,
@@ -169,18 +140,7 @@ def _exchange(states: list[DroneState], version: int,
 def _plan(state: DroneState, planning_map: VoxelMap,
           clearances: dict, goal: Point3D,
           seconds: float) -> deque[Point3D]:
-    """Choose a known route or a reachable exploration frontier.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Use the same A* and frontier rule for every map strategy.
-    @param state - current UAV control state
-    @param planning_map - selected local or shared occupancy view
-    @param clearances - selected obstacle margins
-    @param goal - fixed mission destination
-    @param seconds - elapsed mission time at the planning decision
-    @return route centers and any exact goal point after the current position
-    """
+    """Choose a known route or a reachable exploration frontier."""
     route = plan_with_clearances(
         planning_map, state.position, goal, clearances,
         state.minimum_altitude,
@@ -237,13 +197,7 @@ def _plan(state: DroneState, planning_map: VoxelMap,
 
 
 def _write_planning_event(state: DroneState) -> None:
-    """Append the latest planning decision to the optional result file.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Save one route decision after measuring planning time.
-    @param state - UAV state holding the decision and output path
-    """
+    """Append the latest planning decision to the optional result file."""
     if state.planning_events_output is not None:
         with state.planning_events_output.open("a") as stream:
             stream.write(json.dumps(state.planning_events[-1]) + "\n")
@@ -253,17 +207,7 @@ def _remote_blockers(
     state: DroneState, start: Point3D, end: Point3D,
     clearances: dict,
 ) -> list[dict]:
-    """Identify received occupied cells that touch a rejected segment.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Preserve source identity for a map-induced safety stop.
-    @param state - UAV whose route is interrupted
-    @param start - measured UAV position
-    @param end - rejected segment destination
-    @param clearances - current planning clearance for each occupied cell
-    @return source-tagged cells touching the rejected segment
-    """
+    """Identify received occupied cells that touch a rejected segment."""
     blockers = []
     resolution = state.store.local_map.resolution
     for source_id, (snapshot, alignment) in state.store.received.items():
@@ -292,18 +236,7 @@ def _local_rejection(
     voxel_map: VoxelMap, start: Point3D, end: Point3D,
     clearances: dict, minimum_altitude: float,
 ) -> dict:
-    """Identify a local condition that rejects a short move.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Record whether local evidence or clearance interrupted flight.
-    @param voxel_map - observing UAV's own occupancy grid
-    @param start - measured UAV position
-    @param end - rejected short reference target
-    @param clearances - local obstacle extents
-    @param minimum_altitude - minimum route-center height
-    @return rejection reason with a cell when one is identifiable
-    """
+    """Identify a local condition that rejects a short move."""
     if min(start[2], end[2]) < minimum_altitude:
         return {"reason": "minimum_altitude"}
     for cell in voxel_map._ray_cells(start, end):
@@ -329,24 +262,7 @@ def _command(
     arrival_radius: float, maximum_speed: float,
     acceleration: float, now: float, start_time: float, dt: float,
 ) -> tuple[bool, Point3D | None]:
-    """Update one target after checking local sensing and selected map.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Apply one shared navigation policy to all compared strategies.
-    @param sim - CoppeliaSim remote API proxy
-    @param state - one UAV's control and map state
-    @param strategy - selected map-sharing strategy
-    @param fixed_margin - extra margin for shared-fixed strategy
-    @param tracking_margin - physical tracking margin in meters
-    @param arrival_radius - final position tolerance in meters
-    @param maximum_speed - reference speed in meters per second
-    @param acceleration - reference acceleration in meters per second squared
-    @param now - current simulation time in seconds
-    @param start_time - simulation time at the end of the initial scan
-    @param dt - simulation step in seconds
-    @return whether the UAV is moving and its current segment target
-    """
+    """Update one target after checking local sensing and selected map."""
     if state.status != "running":
         return False, None
     if state.segment_end is None and is_settled(
@@ -457,18 +373,7 @@ def _reserve_swarm_step(
     sim: object, states: list[DroneState], commands: list,
     now: float, start_time: float, dt: float,
 ) -> None:
-    """Resolve peer conflicts before applying any kinematic position.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Reserve simultaneous body segments in ascending UAV order.
-    @param sim - CoppeliaSim API proxy
-    @param states - UAV states ordered by identifier
-    @param commands - mutable motion flags for the next simulation step
-    @param now - current simulation time
-    @param start_time - mission start time
-    @param dt - duration of the next step
-    """
+    """Resolve peer conflicts before applying any kinematic position."""
     starts = [body_position(s.position, s.reference_offset) for s in states]
     proposed = [body_position(s.command_target, s.reference_offset)
                 if s.status == "running" else starts[index]
@@ -503,21 +408,7 @@ def _record_step(
     arrival_radius: float, acceleration: float,
     start_time: float, dt: float,
 ) -> None:
-    """Measure motion and release a segment after bounded braking.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Match the one-UAV turn and arrival rule after each shared step.
-    @param sim - CoppeliaSim remote API proxy
-    @param state - one UAV's control and map state
-    @param previous - measured position before the step
-    @param moving - whether a segment command was issued
-    @param segment_end - active segment destination if moving
-    @param arrival_radius - final position tolerance in meters
-    @param acceleration - reference braking acceleration
-    @param start_time - mission start after the initial scan
-    @param dt - simulation step in seconds
-    """
+    """Measure motion and release a segment after bounded braking."""
     position = tuple(sim.getObjectPosition(
         state.reference_handle if state.reference_handle is not None
         else state.drone, sim.handle_world,
@@ -567,18 +458,7 @@ def _record_step(
 def _collided(sim: object, state: DroneState,
               obstacles: list[int], floor: int,
               states: list[DroneState]) -> bool:
-    """Check stationary geometry and every other drone collection.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Use identical physical contact checks for all strategies.
-    @param sim - CoppeliaSim remote API proxy
-    @param state - drone whose contact is checked
-    @param obstacles - every fixed obstacle in the scene
-    @param floor - scene floor handle
-    @param states - all UAV states, including this drone
-    @return whether this drone has detected contact
-    """
+    """Check stationary geometry and every other drone collection."""
     colliders = [*obstacles, floor]
     colliders.extend(other.parts for other in states if other is not state)
     return any(
@@ -588,15 +468,7 @@ def _collided(sim: object, state: DroneState,
 
 
 def _finish(state: DroneState, status: str, seconds: float) -> None:
-    """Freeze one UAV's mission measurements at its terminal event.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Record the terminal status, time and position together.
-    @param state - UAV reaching a terminal condition
-    @param status - terminal mission status
-    @param seconds - elapsed mission time when the status occurred
-    """
+    """Freeze one UAV's mission measurements at its terminal event."""
     state.status = status
     state.finished_seconds = seconds
     state.terminal_position = state.position
@@ -617,33 +489,7 @@ def run(
     map_events_output: Path | None = None,
     capture_directory: Path | None = None,
 ) -> dict:
-    """Fly all UAVs in synchronized simulation steps.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Compare one map-use strategy while keeping control identical.
-    @param drone_count - number of UAVs present in the scene
-    @param strategy - local, shared, fixed or adaptive map use
-    @param resolution - voxel edge length in meters
-    @param lidar_frequency - installed sensor rotation frequency
-    @param maximum_time - simulated mission duration in seconds
-    @param arrival_radius - destination tolerance in meters
-    @param maximum_speed - reference speed in meters per second
-    @param acceleration - reference acceleration in meters per second squared
-    @param tracking_margin - measured physical tracking margin
-    @param fixed_margin - remote obstacle margin for fixed strategy
-    @param alignment - injected offset and declared uncertainty
-    @param goal_distance_widths - forward goal distance in model widths
-    @param scenario - selected scene obstacle layout
-    @param lateral_start_offset_widths - lateral offset of starts from goals
-    @param include_final_map - whether to save final local voxel indices
-    @param planning_events_output - optional incremental route record
-    @param motion_model - stock dynamics or fixed-attitude kinematic motion
-    @param sensor_range_widths - radial integration horizon in measured UAV widths
-    @param map_events_output - optional occupancy and snapshot receipt log
-    @param capture_directory - optional new field station recording directory
-    @return per-UAV mission status and trajectory measurements
-    """
+    """Fly all UAVs in synchronized simulation steps."""
     values = (resolution, lidar_frequency, maximum_time, arrival_radius,
               maximum_speed, acceleration, goal_distance_widths)
     if motion_model not in ("dynamic", "kinematic"):
@@ -940,12 +786,7 @@ def run(
 
 
 def main() -> None:
-    """Create a swarm scene and save one reproducible navigation run.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Read all experimental settings from the command line.
-    """
+    """Create a swarm scene and save one reproducible navigation run."""
     parser = argparse.ArgumentParser(description=__doc__)
     add_session_arguments(parser)
     parser.add_argument("--drone-count", type=int, default=3)

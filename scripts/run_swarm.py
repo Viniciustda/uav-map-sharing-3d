@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""run_swarm.py: launch CoppeliaSim and run a configurable UAV scan.
-
-Author: Vinicius Trindade
-Date:   Nov 18, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -23,12 +17,7 @@ MAX_DRONE_COUNT = 6
 
 
 def main() -> None:
-    """Build a swarm scene, scan it, and save the measurements.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Run the complete CoppeliaSim scan from one Python command.
-    """
+    """Build a swarm scene, scan it, and save the measurements."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--drone-count", type=int, default=3)
     add_session_arguments(parser)

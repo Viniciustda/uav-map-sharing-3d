@@ -1,9 +1,3 @@
-"""simulator_session.py: launch and clean up a local CoppeliaSim session.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 18, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -31,14 +25,7 @@ SHUTDOWN_GRACE = 5
 
 
 def simulator_root(explicit_root: Path | None) -> Path:
-    """Locate the installed simulator launcher.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 18, 2026
-    @brief Resolve an explicit path, environment setting or local installation.
-    @param explicit_root - optional directory passed on the command line
-    @return installation directory containing coppeliaSim.sh
-    """
+    """Locate the installed simulator launcher."""
     if explicit_root is not None:
         candidates = [explicit_root.expanduser()]
     elif os.environ.get("COPPELIA_ROOT"):
@@ -61,13 +48,7 @@ def simulator_root(explicit_root: Path | None) -> Path:
 
 
 def add_session_arguments(parser: argparse.ArgumentParser) -> None:
-    """Register automatic session options.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 18, 2026
-    @brief Expose the installation and wall-clock time limits to each launcher.
-    @param parser - command-line parser for the simulation
-    """
+    """Register automatic session options."""
     parser.add_argument("--coppelia-root", type=Path)
     parser.add_argument("--startup-timeout", type=float,
                         help="wall-clock startup limit in seconds (default 30)")
@@ -80,13 +61,7 @@ def add_session_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def _server_is_open() -> bool:
-    """Check whether the default ZeroMQ server port is in use.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Avoid connecting to an unrelated simulator instance.
-    @return whether a local server accepts a connection
-    """
+    """Check whether the default ZeroMQ server port is in use."""
     try:
         with socket.create_connection(
             ("127.0.0.1", SERVER_PORT), timeout=CONNECTION_TIMEOUT
@@ -100,18 +75,7 @@ def _launch_simulator(
     root: Path, runtime: Path, scene: Path | None, headless: bool,
     native: bool = False,
 ) -> tuple[subprocess.Popen, TextIO]:
-    """Start CoppeliaSim with repository-local writable directories.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Set project-local user directories and select the launch mode.
-    @param root - simulator installation directory
-    @param runtime - writable directory within this repository
-    @param scene - optional saved scene to open at startup
-    @param native - run directly with the current user permissions
-    @param headless - hide simulator windows while keeping LiDAR rendering
-    @return simulator process and its log file
-    """
+    """Start CoppeliaSim with repository-local writable directories."""
     runtime.mkdir(parents=True, exist_ok=True)
     for name in ("home", "config", "cache", "tmp", "coppelia"):
         (runtime / name).mkdir(exist_ok=True)
@@ -175,14 +139,7 @@ def _launch_simulator(
 
 
 def _wait_for_server(process: subprocess.Popen, timeout_seconds: float) -> None:
-    """Wait until the launched simulator answers a read-only API request.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Fail when the simulator exits or its startup time limit expires.
-    @param process - launched simulator process
-    @param timeout_seconds - maximum wall time allowed for startup
-    """
+    """Wait until the launched simulator answers a read-only API request."""
     deadline = monotonic() + timeout_seconds
     while monotonic() < deadline:
         if process.poll() is not None:
@@ -213,13 +170,7 @@ def _wait_for_server(process: subprocess.Popen, timeout_seconds: float) -> None:
 
 
 def _stop_simulator(process: subprocess.Popen) -> None:
-    """Stop the simulator process group owned by this run.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Leave no simulator child running after success or failure.
-    @param process - launched simulator process
-    """
+    """Stop the simulator process group owned by this run."""
     if process.poll() is not None:
         return
     os.killpg(process.pid, signal.SIGTERM)
@@ -231,14 +182,7 @@ def _stop_simulator(process: subprocess.Popen) -> None:
 
 
 def _run_timed_out(signum: int, frame: object) -> None:
-    """Interrupt a stalled simulator operation.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Bound the wall time for startup, scene creation, and scanning.
-    @param signum - signal number delivered by the timer
-    @param frame - current interpreter frame
-    """
+    """Interrupt a stalled simulator operation."""
     raise TimeoutError("simulator startup or run exceeded --run-timeout")
 
 
@@ -248,20 +192,7 @@ def simulator_session(
     scene: Path | None = None, headless: bool = False, keep_open: bool = False,
     native: bool = False,
 ) -> Iterator[None]:
-    """Own the simulator process for one run.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 18, 2026
-    @brief Start one server and close it when its client finishes or times out.
-    @param root - resolved CoppeliaSim installation directory
-    @param startup_timeout - wall-clock seconds allowed for server startup
-    @param run_timeout - wall-clock seconds allowed for startup and simulation
-    @param scene - optional saved scene to load at startup
-    @param headless - hide simulator windows while keeping sensor rendering
-    @param native - run directly with the current user permissions
-    @param keep_open - wait for the user to close the window after success
-    @return context manager for the running server
-    """
+    """Own the simulator process for one run."""
     startup_timeout = 30 if startup_timeout is None else startup_timeout
     run_timeout = 60 if run_timeout is None else run_timeout
     for name, limit in (("--startup-timeout", startup_timeout),

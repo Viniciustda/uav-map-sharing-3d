@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""package_submission.py: assemble a reviewed course submission archive.
-
-Author: Vinicius Trindade
-Date:   Nov 20, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -17,7 +11,6 @@ DEFAULT_OUTPUT = Path("results/projeto-final-vinicius-gustavo.zip")
 REQUIRED_FILES = (
     "README.md",
     "requirements.txt",
-    "requirements-analysis.txt",
     "run_project.py",
     "AGENTS.md",
     ".gitignore",
@@ -28,7 +21,6 @@ REQUIRED_FILES = (
     "article/main.tex",
     "article/tables/matched.tex",
     "article/tables/completion.tex",
-    "article/tables/efficiency.tex",
     "presentation/main.pptx",
     "presentation/main.tex",
     "presentation/roteiro.md",
@@ -49,15 +41,7 @@ REQUIRED_FILES = (
 
 
 def checked_file(path: Path, suffix: str | None = None) -> Path:
-    """Accept a regular repository file with the requested extension.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Keep linked, missing and external files out of the archive.
-    @param path - candidate source file
-    @param suffix - required extension or none for any extension
-    @return resolved regular file inside the repository
-    """
+    """Accept a regular repository file with the requested extension."""
     if path.is_symlink():
         raise ValueError(f"symbolic links are not package inputs: {path}")
     resolved = path.resolve()
@@ -73,16 +57,7 @@ def checked_file(path: Path, suffix: str | None = None) -> Path:
 def package_members(
     article_pdf: Path, final_scenes: list[Path], presentation_pdf: Path | None = None,
 ) -> dict[str, Path]:
-    """List only the source, documentation and explicit final artifacts.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Build a whitelist without generated results or local environments.
-    @param article_pdf - compiled final article PDF inside the repository
-    @param final_scenes - exported scene files selected for submission
-    @param presentation_pdf - optional compiled seminar slides
-    @return archive paths mapped to validated source paths
-    """
+    """List only the source, documentation and explicit final artifacts."""
     if not final_scenes:
         raise ValueError("at least one exported final scene is required")
     members = {
@@ -133,17 +108,7 @@ def create_package(
     article_pdf: Path, final_scenes: list[Path], output: Path = DEFAULT_OUTPUT,
     presentation_pdf: Path | None = None,
 ) -> Path:
-    """Write an exclusive ZIP after validating every input path.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Create a submission only when the final article and scenes exist.
-    @param article_pdf - compiled final article PDF
-    @param final_scenes - explicitly chosen exported CoppeliaSim scenes
-    @param output - new ZIP path inside the repository results directory
-    @param presentation_pdf - optional compiled seminar slides
-    @return path of the completed submission archive
-    """
+    """Write an exclusive ZIP after validating every input path."""
     destination = output.resolve()
     if not destination.is_relative_to(REPOSITORY_ROOT / "results"):
         raise ValueError("the ZIP must be saved inside repository results/")
@@ -162,12 +127,7 @@ def create_package(
 
 
 def main() -> None:
-    """Parse the final article and scene selections for packaging.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Refuse to create a submission with missing final artifacts.
-    """
+    """Parse the final article and scene selections for packaging."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--article-pdf", type=Path, required=True)
     parser.add_argument("--presentation-pdf", type=Path)

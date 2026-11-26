@@ -1,9 +1,3 @@
-"""Build the simulated outdoor field station and its surveyed geometry.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 24, 2026
-"""
-
 from math import cos, pi, sin
 
 SCENARIO = "field_station"
@@ -20,25 +14,11 @@ RUST = (0.68, 0.32, 0.20)
 
 
 def add_field_station(sim: object) -> list[dict]:
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Install physical field-station features with distinct materials.
-    @param sim - connected CoppeliaSim API
-    @return scene features and their world-coordinate design dimensions
-    """
+    """Install physical field-station features with distinct materials."""
     objects = []
 
     def place(name, kind, center, size, color, angle=0.0):
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Add a static colored shape to the station collision set.
-        @param name - descriptive suffix for the scene alias
-        @param kind - CoppeliaSim primitive or an irregular boulder
-        @param center - world position in meters
-        @param size - local dimensions in meters
-        @param color - diffuse RGB reflectance
-        @param angle - yaw in radians
-        """
+        """Add a static colored shape to the station collision set."""
         if kind == "rock":
             handle = boulder(sim, size)
         else:
@@ -126,13 +106,7 @@ def add_field_station(sim: object) -> list[dict]:
 
 
 def boulder(sim: object, size: tuple) -> int:
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Create a closed faceted rock from two irregular surveyed rings.
-    @param sim - connected CoppeliaSim API
-    @param size - rock extents in local meters
-    @return handle of the new static triangle mesh
-    """
+    """Create a closed faceted rock from two irregular surveyed rings."""
     vertices = [(0, 0, -0.50), (0.06, 0.02, 0.50)]
     # Eight unequal radii and two offset rings define the rock silhouette.
     radii = (0.48, 0.43, 0.52, 0.42, 0.50, 0.47, 0.45, 0.49)

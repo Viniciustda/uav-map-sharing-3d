@@ -1,9 +1,3 @@
-"""Restore local occupancy and UAV 1's exact-alignment planning map.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 24, 2026
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -15,12 +9,7 @@ import numpy as np
 
 
 def records(path: Path):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Read chronological JSON lines without retaining past scans.
-    @param path - path to a newline-delimited recording
-    @return iterator of records
-    """
+    """Read chronological JSON lines without retaining past scans."""
     with path.open(encoding="utf-8") as stream:
         for line in stream:
             if line.strip():
@@ -36,13 +25,7 @@ class SourceMap:
     track: list = field(default_factory=list)
 
     def apply(self, update, position):
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Apply a published version and verify its evidence counts.
-        @param self - accumulated local evidence
-        @param update - map delta for this source
-        @param position - recorded world position of the UAV body
-        """
+        """Apply a published version and verify its evidence counts."""
         self.free.update(map(tuple, update["free_added"]))
         self.free.difference_update(map(tuple, update["free_removed"]))
         self.occupied.update(map(tuple, update["occupied_added"]))
@@ -56,12 +39,7 @@ class MappingReplay:
     """Replay one three-UAV shared-map field recording in publication order."""
 
     def __init__(self, directory: Path):
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Load camera calibration, projection extent and mission settings.
-        @param self - synchronized replay
-        @param directory - directory containing the recorded mission
-        """
+        """Load camera calibration, projection extent and mission settings."""
         self.directory = directory
         self.capture = directory / "capture"
         self.camera = json.loads((self.capture / "camera.json").read_text())
@@ -86,12 +64,7 @@ class MappingReplay:
             raise ValueError("At least two capture instants are required")
 
     def __iter__(self):
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Advance local maps and expose only synchronized camera frames.
-        @param self - replay cursor, iterable once
-        @return iterator of matching map and camera events
-        """
+        """Advance local maps and expose only synchronized camera frames."""
         previous_time = -1.0
         previous_version = 0
         frames = records(self.capture / "frames.jsonl")
@@ -120,12 +93,7 @@ class MappingReplay:
             yield capture, event
 
     def receiver_cells(self):
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Color occupied voxels by all accepted sources at receiver one.
-        @param self - current published maps
-        @return voxel indices mapped to a three-source bit mask
-        """
+        """Color occupied voxels by all accepted sources at receiver one."""
         receiver = self.sources[1]
         masks = {}
         for identifier, source in self.sources.items():

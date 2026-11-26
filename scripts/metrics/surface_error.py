@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Measure the distance from mapped occupied voxel centers to scene surfaces.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 24, 2026
-"""
-
 import argparse
 import json
 import sys
@@ -20,16 +14,7 @@ from uav_map_sharing.voxel_map import VoxelMap
 
 
 def final_view(events: Path, trial: dict, receiver: int) -> tuple:
-    """Replay the published source maps seen by one receiver.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Recover the planning view at the last complete exchange.
-    @param events - map update and receipt JSONL
-    @param trial - final navigation record
-    @param receiver - one-based UAV identifier
-    @return occupied voxel centers and the exchange record
-    """
+    """Replay the published source maps seen by one receiver."""
     resolution = trial["voxel_resolution"]
     maps = {}
     last = None
@@ -77,15 +62,7 @@ def final_view(events: Path, trial: dict, receiver: int) -> tuple:
 def squared_triangle_distance(
     points: np.ndarray, triangle: np.ndarray,
 ) -> np.ndarray:
-    """Measure the distance to a closed triangle, including its edges.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Use the plane projection inside the face and closed segments outside.
-    @param points - world XYZ points in meters
-    @param triangle - three world XYZ vertices in meters
-    @return minimum squared distance in square meters for each point
-    """
+    """Measure the distance to a closed triangle, including its edges."""
     a, b, c = triangle
     normal = np.cross(b - a, c - a)
     normal_norm = normal @ normal
@@ -108,15 +85,7 @@ def squared_triangle_distance(
 
 
 def nearest_surfaces(points: np.ndarray, surfaces: list) -> tuple:
-    """Find the nearest static mesh surface for each world point.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Discard triangle boxes farther away than the current best distance.
-    @param points - mapped points, one row per voxel
-    @param surfaces - named world-space meshes with zero-based triangle indices
-    @return distance in meters and index of the nearest surface for each point
-    """
+    """Find the nearest static mesh surface for each world point."""
     best = np.full(len(points), np.inf)
     owners = np.full(len(points), -1)
     for index, surface in enumerate(surfaces):
@@ -136,14 +105,7 @@ def nearest_surfaces(points: np.ndarray, surfaces: list) -> tuple:
 
 
 def statistics(distances: np.ndarray) -> dict:
-    """Summarize the one-sided distances of one observed set.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Weight every occupied voxel center equally.
-    @param distances - Euclidean distances to the scene surface in meters
-    @return count, RMS, median, 95th percentile and maximum in meters
-    """
+    """Summarize the one-sided distances of one observed set."""
     return {
         "count": int(distances.size),
         "rms_m": float(np.sqrt(np.mean(distances ** 2))),
@@ -154,12 +116,7 @@ def statistics(distances: np.ndarray) -> dict:
 
 
 def main() -> None:
-    """Evaluate the final map from the navigation and capture records.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Write JSON statistics for each observed mesh and the whole scene.
-    """
+    """Evaluate the final map from the navigation and capture records."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path, help="recorded navigation directory")
     parser.add_argument("--receiver", type=int, default=1,

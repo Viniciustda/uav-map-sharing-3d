@@ -1,9 +1,3 @@
-"""map_sharing.py: retain source maps and align received voxel evidence.
-
-Author: Vinicius Trindade
-Date:   Nov 18, 2026
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -15,12 +9,7 @@ from .voxel_map import Cell3D, Point3D, VoxelMap
 
 
 class Strategy(Enum):
-    """The four map-use strategies from the project proposal.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Name the maps and margins used in each comparison.
-    """
+    """The four map-use strategies from the project proposal."""
 
     LOCAL = "local"
     SHARED = "shared"
@@ -30,12 +19,7 @@ class Strategy(Enum):
 
 @dataclass(frozen=True)
 class MapSnapshot:
-    """An immutable version of one drone's own map.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Carry source identity and original local evidence.
-    """
+    """An immutable version of one drone's own map."""
 
     source_id: int
     version: int
@@ -49,18 +33,7 @@ class MapSnapshot:
         cls, source_id: int, version: int, voxel_map: VoxelMap,
         anchor: Point3D
     ) -> MapSnapshot:
-        """Copy original map evidence into a source-tagged snapshot.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Freeze a local map before it is shared with another drone.
-        @param cls - snapshot class
-        @param source_id - sending drone identifier
-        @param version - monotonically increasing snapshot version
-        @param voxel_map - sender's own occupancy map
-        @param anchor - sender pose used as the alignment center
-        @return immutable map snapshot
-        """
+        """Copy original map evidence into a source-tagged snapshot."""
         if version < 0:
             raise ValueError("snapshot version must be nonnegative")
         if not all(isfinite(axis) for axis in anchor):
@@ -77,12 +50,7 @@ class MapSnapshot:
 
 @dataclass(frozen=True)
 class AlignmentError:
-    """Actual received-map offset and its declared error bounds.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Keep map uncertainty separate from the control pose.
-    """
+    """Actual received-map offset and its declared error bounds."""
 
     translation: Point3D
     yaw: float
@@ -90,12 +58,7 @@ class AlignmentError:
     yaw_bound: float
 
     def __post_init__(self) -> None:
-        """Validate that injected alignment errors respect their bounds.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Reject inconsistent or nonfinite uncertainty parameters.
-        """
+        """Validate that injected alignment errors respect their bounds."""
         values = (*self.translation, self.yaw,
                   self.translation_bound, self.yaw_bound)
         if not all(isfinite(value) for value in values):
@@ -110,12 +73,7 @@ class AlignmentError:
 
 @dataclass
 class SharedMapStore:
-    """Keep the local map and one current snapshot per other drone.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Preserve source provenance without accumulating duplicate maps.
-    """
+    """Keep the local map and one current snapshot per other drone."""
 
     own_id: int
     local_map: VoxelMap
@@ -128,14 +86,7 @@ class SharedMapStore:
     )
 
     def receive(self, snapshot: MapSnapshot, alignment: AlignmentError) -> None:
-        """Replace an older original snapshot from the same source.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Keep the latest source map without re-counting old evidence.
-        @param snapshot - sender's original local map snapshot
-        @param alignment - offset applied only to that received snapshot
-        """
+        """Replace an older original snapshot from the same source."""
         if snapshot.source_id == self.own_id:
             raise ValueError("a drone must not receive its own map")
         if snapshot.resolution != self.local_map.resolution:
@@ -151,17 +102,7 @@ class SharedMapStore:
         fixed_margin: float,
         drone_half_height: float | None = None,
     ) -> tuple[VoxelMap, dict[Cell3D, Clearance]]:
-        """Build a planning map and clearance for each occupied cell.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Apply the selected remote-map margin without changing local evidence.
-        @param strategy - one of the four proposal strategies
-        @param drone_radius - physical clearance radius in meters
-        @param fixed_margin - added margin for the fixed strategy in meters
-        @param drone_half_height - measured vertical extent with tracking margin
-        @return combined map and obstacle-specific clearance values
-        """
+        """Build a planning map and clearance for each occupied cell."""
         if not isfinite(drone_radius) or drone_radius < 0:
             raise ValueError("drone_radius must be finite and nonnegative")
         if not isfinite(fixed_margin) or fixed_margin < 0:
@@ -257,16 +198,7 @@ class SharedMapStore:
     def _align_cell(
         self, cell: Cell3D, snapshot: MapSnapshot, alignment: AlignmentError
     ) -> Cell3D:
-        """Place a received voxel in the nominal world frame with error.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Rotate around the sender pose and add translation error.
-        @param cell - sender's original voxel index
-        @param snapshot - source map and alignment anchor
-        @param alignment - actual map offset at the receiver
-        @return voxel index after alignment in the receiver's grid
-        """
+        """Place a received voxel in the nominal world frame with error."""
         return self.local_map.cell_at(
             self._aligned_position(cell, snapshot, alignment)
         )
@@ -274,16 +206,7 @@ class SharedMapStore:
     def _aligned_position(
         self, cell: Cell3D, snapshot: MapSnapshot, alignment: AlignmentError
     ) -> Point3D:
-        """Transform the center of one received voxel.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Return the continuous center before receiver-grid quantization.
-        @param cell - sender's original voxel index
-        @param snapshot - source map and alignment anchor
-        @param alignment - actual map offset at the receiver
-        @return transformed voxel center in world meters
-        """
+        """Transform the center of one received voxel."""
         center = self.local_map.center_of(cell)
         x = center[0] - snapshot.anchor[0]
         y = center[1] - snapshot.anchor[1]

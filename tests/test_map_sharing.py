@@ -1,9 +1,3 @@
-"""test_map_sharing.py: verify source snapshots and adaptive margins.
-
-Author: Vinicius Trindade
-Date:   Nov 18, 2026
-"""
-
 import unittest
 from unittest.mock import patch
 
@@ -17,20 +11,10 @@ from uav_map_sharing.voxel_map import CellState, VoxelMap
 
 
 class MapSharingTests(unittest.TestCase):
-    """Check map provenance and strategy-specific planning views.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Group deterministic map exchange tests.
-    """
+    """Check map provenance and strategy-specific planning views."""
 
     def test_repeated_snapshot_is_not_accumulated(self) -> None:
-        """Keep one current snapshot from each source.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Ignore repeated and older versions of a source map.
-        """
+        """Keep one current snapshot from each source."""
         local = VoxelMap(1.0)
         sender = VoxelMap(1.0)
         sender.occupied_cells.add((2, 0, 0))
@@ -45,12 +29,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertEqual(len(store.received[2][0].occupied_cells), 2)
 
     def test_transformed_free_cells_are_reused_for_unchanged_snapshot(self) -> None:
-        """Transform a received free-space snapshot only once.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Reuse aligned free cells across repeated planning views.
-        """
+        """Transform a received free-space snapshot only once."""
         sender = VoxelMap(1.0)
         sender.free_cells.update({(0, 0, 0), (1, 0, 0)})
         store = SharedMapStore(1, VoxelMap(1.0))
@@ -66,12 +45,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertEqual(second.free_cells, first.free_cells)
 
     def test_newer_snapshot_replaces_cached_free_cells(self) -> None:
-        """Discard aligned free cells from an older source version.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Refresh remote free space when a newer snapshot arrives.
-        """
+        """Discard aligned free cells from an older source version."""
         sender = VoxelMap(1.0)
         sender.free_cells.add((0, 0, 0))
         store = SharedMapStore(1, VoxelMap(1.0))
@@ -90,12 +64,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertEqual(second.free_cells, {(4, 0, 0)})
 
     def test_zero_alignment_preserves_remote_free_cell_indices(self) -> None:
-        """Use the source grid directly when frames coincide.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Preserve positive and negative free cells with zero error.
-        """
+        """Use the source grid directly when frames coincide."""
         sender = VoxelMap(0.1)
         sender.free_cells.update({(-3, -2, -1), (0, 0, 0), (4, 5, 6)})
         store = SharedMapStore(1, VoxelMap(0.1))
@@ -111,12 +80,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertEqual(second.free_cells, sender.free_cells)
 
     def test_local_map_mutation_remains_visible_with_cached_remote_free(self) -> None:
-        """Read live local evidence despite cached remote evidence.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Show new local free and occupied cells in the next planning view.
-        """
+        """Read live local evidence despite cached remote evidence."""
         local = VoxelMap(1.0)
         sender = VoxelMap(1.0)
         sender.free_cells.add((1, 0, 0))
@@ -135,12 +99,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertEqual(second.state((1, 0, 0)), CellState.OCCUPIED)
 
     def test_alignment_changes_only_received_evidence(self) -> None:
-        """Preserve the local map while shifting source data.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Apply translation error only to the other drone's map.
-        """
+        """Preserve the local map while shifting source data."""
         local = VoxelMap(1.0)
         local.occupied_cells.add((0, 0, 0))
         sender = VoxelMap(1.0)
@@ -159,12 +118,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertEqual(local.occupied_cells, {(0, 0, 0)})
 
     def test_adaptive_margin_grows_with_angular_leverage(self) -> None:
-        """Check the geometric response to remote pose uncertainty.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Assign a larger margin to remote obstacles farther from the anchor.
-        """
+        """Check the geometric response to remote pose uncertainty."""
         local = VoxelMap(1.0)
         sender = VoxelMap(1.0)
         sender.occupied_cells.update({(1, 0, 0), (4, 0, 0)})
@@ -181,12 +135,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertGreater(adaptive[(4, 0, 0)], adaptive[(1, 0, 0)])
 
     def test_remote_clearance_tracks_grid_rounding(self) -> None:
-        """Only cover the displacement introduced by receiver quantization.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Preserve exact alignment and account for a shifted voxel center.
-        """
+        """Only cover the displacement introduced by receiver quantization."""
         sender = VoxelMap(1.0)
         sender.occupied_cells.add((2, 0, 0))
         store = SharedMapStore(1, VoxelMap(1.0))
@@ -198,12 +147,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertAlmostEqual(clearance[(2, 0, 0)], 0.3)
 
     def test_ground_voxel_uses_measured_vertical_extent(self) -> None:
-        """Allow a short goal at a body-safe altitude above known floor.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Distinguish floor clearance from the larger horizontal radius.
-        """
+        """Allow a short goal at a body-safe altitude above known floor."""
         local = VoxelMap(0.1)
         local.free_cells.add((4, 0, 4))
         local.occupied_cells.add((4, 0, 0))
@@ -216,12 +160,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertTrue(segment_is_safe(view, start, goal, measured))
 
     def test_low_obstacle_needs_horizontal_and_vertical_clearance(self) -> None:
-        """Reject a low obstacle intersecting the conservative body box.
-
-        @author Vinicius Trindade
-        @date Nov 19, 2026
-        @brief Cover a mixed horizontal and vertical near-collision.
-        """
+        """Reject a low obstacle intersecting the conservative body box."""
         local = VoxelMap(0.1)
         local.free_cells.add((0, 3, 2))
         local.occupied_cells.add((0, 0, 0))
@@ -237,22 +176,12 @@ class MapSharingTests(unittest.TestCase):
         ))
 
     def test_error_must_fit_its_declared_bound(self) -> None:
-        """Reject an injected offset beyond the stated uncertainty.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Keep experimental error and assumed bound consistent.
-        """
+        """Reject an injected offset beyond the stated uncertainty."""
         with self.assertRaises(ValueError):
             AlignmentError((1, 0, 0), 0, 0.5, 0)
 
     def test_local_strategy_preserves_local_obstacle_clearance(self) -> None:
-        """Match a route planned directly on the local map.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Avoid adding remote quantization to a local observation.
-        """
+        """Match a route planned directly on the local map."""
         local = VoxelMap(1.0)
         local.free_cells.update({(0, 0, 0), (1, 0, 0)})
         local.occupied_cells.add((1, 1, 0))
@@ -266,12 +195,7 @@ class MapSharingTests(unittest.TestCase):
         )
 
     def test_local_evidence_sets_clearance_at_overlapping_cell(self) -> None:
-        """Keep locally seen geometry when a remote obstacle overlaps it.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Give local evidence precedence over uncertain remote evidence.
-        """
+        """Keep locally seen geometry when a remote obstacle overlaps it."""
         local = VoxelMap(1.0)
         local.occupied_cells.add((2, 0, 0))
         sender = VoxelMap(1.0)
@@ -285,12 +209,7 @@ class MapSharingTests(unittest.TestCase):
         self.assertEqual(clearance[(2, 0, 0)], 0.1)
 
     def test_local_free_cell_resolves_remote_occupied_conflict(self) -> None:
-        """Use the local observation when remote alignment moves an obstacle.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Let confirmed local free space reject a remote false obstacle.
-        """
+        """Use the local observation when remote alignment moves an obstacle."""
         local = VoxelMap(1.0)
         local.free_cells.add((2, 0, 0))
         sender = VoxelMap(1.0)

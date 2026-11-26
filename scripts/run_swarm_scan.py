@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""run_swarm_scan.py: map and exchange one LiDAR revolution per UAV.
-
-Author: Vinicius Trindade
-Date:   Nov 18, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -22,16 +16,7 @@ from uav_map_sharing.voxel_map import VoxelMap
 
 
 def run(drone_count: int, lidar_frequency: float, voxel_resolution: float) -> dict:
-    """Collect synchronized scans and share separate local maps.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Exercise sensing and map exchange in the multi-drone scene.
-    @param drone_count - number of drones loaded in the scene
-    @param lidar_frequency - installed sensor rotation frequency in hertz
-    @param voxel_resolution - edge length of a map voxel in meters
-    @return map counts and exchange counts for each drone
-    """
+    """Collect synchronized scans and share separate local maps."""
     if drone_count < 1:
         raise ValueError("drone_count must be positive")
     if not isfinite(lidar_frequency) or lidar_frequency <= 0:
@@ -93,12 +78,7 @@ def run(drone_count: int, lidar_frequency: float, voxel_resolution: float) -> di
 
 
 def main() -> None:
-    """Run the connected swarm scene and save a JSON report.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Record counts from a synchronized multi-drone scan.
-    """
+    """Run the connected swarm scene and save a JSON report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--drone-count", type=int, default=3)
     parser.add_argument("--lidar-frequency", required=True, type=float)

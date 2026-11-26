@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Render the field mission's synchronized overhead and CoppeliaSim movies.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 24, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -23,13 +17,7 @@ from media.mapping_views import (
 
 
 def legend(draw, start, items):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Place color keys next to their labels using actual text lengths.
-    @param draw - Pillow drawing context
-    @param start - initial pixel anchor
-    @param items - list of swatch colors and labels
-    """
+    """Place color keys next to their labels using actual text lengths."""
     x, y = start
     for color, label in items:
         swatch = (x, y + 2, x + 13, y + 15)
@@ -39,16 +27,7 @@ def legend(draw, start, items):
 
 
 def frame(replay, capture, event, name, speed):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Compose one labeled presentation frame at the measured timestamp.
-    @param replay - current local evidence and mission geometry
-    @param capture - current simulator image and measured returns
-    @param event - current map publication
-    @param name - output video stem
-    @param speed - playback speed relative to simulation time
-    @return a 16-to-9 RGB frame
-    """
+    """Compose one labeled presentation frame at the measured timestamp."""
     image = Image.new("RGB", (WIDTH, HEIGHT), BACKGROUND)
     draw = ImageDraw.Draw(image)
     overhead = name == "overhead_mapping"
@@ -137,16 +116,7 @@ def frame(replay, capture, event, name, speed):
 
 
 def render(directory, output, name, speed, fps, hold):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Encode measured states at a common playback rate and save a poster.
-    @param directory - input recording directory
-    @param output - directory for verified results
-    @param name - output movie and poster stem
-    @param speed - simulated seconds per video second
-    @param fps - output frames per second
-    @param hold - seconds to hold the last recorded publication
-    """
+    """Encode measured states at a common playback rate and save a poster."""
     replay = MappingReplay(directory)
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output) as temporary:
@@ -194,10 +164,7 @@ def render(directory, output, name, speed, fps, hold):
 
 
 def main():
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Render at 24 fps and real time, with a two-second final hold.
-    """
+    """Render at 24 fps and real time, with a two-second final hold."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording", type=Path)
     parser.add_argument("output", type=Path)

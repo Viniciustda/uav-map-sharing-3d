@@ -1,9 +1,3 @@
-"""test_package_submission.py: verify submission archive selection.
-
-Author: Vinicius Trindade
-Date:   Nov 20, 2026
-"""
-
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 import unittest
@@ -19,21 +13,10 @@ SPECIFICATION.loader.exec_module(PACKAGE)
 
 
 class PackageSubmissionTests(unittest.TestCase):
-    """Check the package whitelist without writing a submission ZIP.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Reject missing final files and unrestricted directory contents.
-    """
+    """Check the package whitelist without writing a submission ZIP."""
 
     def test_members_include_required_files_and_only_selected_artifacts(self) -> None:
-        """Keep results and local runtime content out of the archive.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Collect source files and an explicitly selected scene and PDF.
-        @param self - test case
-        """
+        """Keep results and local runtime content out of the archive."""
         members = PACKAGE.package_members(
             REPOSITORY_ROOT / "docs" / "proposal.pdf",
             [REPOSITORY_ROOT / "scenes" / "prototype.ttt"],
@@ -65,13 +48,7 @@ class PackageSubmissionTests(unittest.TestCase):
         ))
 
     def test_optional_presentation_is_validated_and_included(self) -> None:
-        """Package the selected slide PDF under its stable archive path.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 22, 2026
-        @brief Check optional slide selection and reject non-PDF input.
-        @param self - test case
-        """
+        """Package the selected slide PDF under its stable archive path."""
         pdf = REPOSITORY_ROOT / "docs" / "proposal.pdf"
         scenes = [REPOSITORY_ROOT / "scenes" / "prototype.ttt"]
         members = PACKAGE.package_members(pdf, scenes, presentation_pdf=pdf)
@@ -80,13 +57,7 @@ class PackageSubmissionTests(unittest.TestCase):
             PACKAGE.package_members(pdf, scenes, REPOSITORY_ROOT / "README.md")
 
     def test_missing_article_and_final_scene_are_rejected(self) -> None:
-        """Require final artifacts before creating a ZIP.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Refuse absent PDFs and absent final-scene selections.
-        @param self - test case
-        """
+        """Require final artifacts before creating a ZIP."""
         with self.assertRaises(ValueError):
             PACKAGE.package_members(REPOSITORY_ROOT / "docs" / "proposal.pdf", [])
         with self.assertRaises(FileNotFoundError):
@@ -96,13 +67,7 @@ class PackageSubmissionTests(unittest.TestCase):
             )
 
     def test_output_must_be_new_and_inside_results(self) -> None:
-        """Protect existing files and locations outside generated results.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Reject unsafe destinations before collecting source files.
-        @param self - test case
-        """
+        """Protect existing files and locations outside generated results."""
         article = REPOSITORY_ROOT / "docs" / "proposal.pdf"
         scenes = [REPOSITORY_ROOT / "scenes" / "prototype.ttt"]
         with self.assertRaises(ValueError):
@@ -115,13 +80,7 @@ class PackageSubmissionTests(unittest.TestCase):
                 )
 
     def test_created_archive_is_checked_for_corruption(self) -> None:
-        """Check archive contents after the writer closes without making a ZIP.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Reject a damaged member reported by the ZIP reader.
-        @param self - test case
-        """
+        """Check archive contents after the writer closes without making a ZIP."""
         output = REPOSITORY_ROOT / "results" / "test-package-integrity.zip"
         with patch.object(PACKAGE, "package_members", return_value={}), \
                 patch.object(PACKAGE, "ZipFile") as zip_file, \

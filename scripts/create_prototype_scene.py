@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""create_prototype_scene.py: build the first CoppeliaSim UAV scene.
-
-Author: Vinicius Trindade
-Date:   Nov 17, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -14,15 +8,7 @@ from coppeliasim_zmqremoteapi_client import RemoteAPIClient
 
 
 def create_scene(coppelia_root: Path, output: Path) -> tuple[float, int]:
-    """Load a Quadcopter, attach a VPL-16, and place a tall obstacle.
-
-    @author Vinicius Trindade
-    @date Nov 17, 2026
-    @brief Generate and save a prototype scene using installed models.
-    @param coppelia_root - root of the local CoppeliaSim installation
-    @param output - scene file path inside this repository
-    @return measured drone width and number of objects in the scene
-    """
+    """Load a Quadcopter, attach a VPL-16, and place a tall obstacle."""
     client = RemoteAPIClient()
     sim = client.require("sim")
     if sim.getSimulationState() != sim.simulation_stopped:
@@ -70,12 +56,7 @@ def create_scene(coppelia_root: Path, output: Path) -> tuple[float, int]:
 
 
 def main() -> None:
-    """Read paths from the command line and build the scene.
-
-    @author Vinicius Trindade
-    @date Nov 17, 2026
-    @brief Run the scene builder against an active ZeroMQ server.
-    """
+    """Read paths from the command line and build the scene."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--coppelia-root", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)

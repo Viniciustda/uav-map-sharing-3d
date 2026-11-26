@@ -1,9 +1,3 @@
-"""Define the asymmetric three-UAV exploration course in model widths.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 23, 2026
-"""
-
 from .voxel_map import Point3D
 
 
@@ -30,14 +24,7 @@ GOAL_LANE_OFFSETS = (-2.2, 0.5, 2.5)
 
 
 def geometry(drone_width: float) -> list[dict]:
-    """Scale the static obstacle definitions to world coordinates.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 23, 2026
-    @brief Place all obstacles on the floor with lane-relative dimensions.
-    @param drone_width - measured horizontal UAV model width in meters
-    @return list of unique obstacle names, positions, and dimensions
-    """
+    """Scale the static obstacle definitions to world coordinates."""
     return [
         {
             "name": obstacle_name(name),
@@ -50,14 +37,7 @@ def geometry(drone_width: float) -> list[dict]:
 
 
 def obstacle_name(name: str) -> str:
-    """Return a scene alias for an exploration obstacle.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 23, 2026
-    @brief Use the same alias for obstacle creation and collision checks.
-    @param name - obstacle label in the exploration course
-    @return unqualified CoppeliaSim scene alias
-    """
+    """Return a scene alias for an exploration obstacle."""
     return f"exploration_{name}"
 
 
@@ -65,18 +45,7 @@ def goal(
     identifier: int, position: Point3D, drone_width: float,
     distance_widths: float, start_offset_widths: float,
 ) -> Point3D:
-    """Give a drone its destination in the exploration course.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 23, 2026
-    @brief Offset destinations in different directions from the base lanes.
-    @param identifier - one-based index of the UAV
-    @param position - initial navigation reference position
-    @param drone_width - measured horizontal UAV width in meters
-    @param distance_widths - forward goal distance in UAV widths
-    @param start_offset_widths - lateral start offset in UAV widths
-    @return goal reference position in world meters
-    """
+    """Give a drone its destination in the exploration course."""
     return (
         position[0] + distance_widths * drone_width,
         position[1] + (

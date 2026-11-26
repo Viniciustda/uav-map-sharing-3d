@@ -1,9 +1,3 @@
-"""test_evaluation.py: check the deterministic evaluation schedule.
-
-Author: Vinicius Trindade
-Date:   Nov 20, 2026
-"""
-
 import argparse
 from copy import deepcopy
 from importlib.util import module_from_spec, spec_from_file_location
@@ -21,21 +15,10 @@ SPECIFICATION.loader.exec_module(EVALUATION)
 
 
 class EvaluationTests(unittest.TestCase):
-    """Check the planned conditions without launching the simulator.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Verify the geometry and manifest fields used by the metric scripts.
-    """
+    """Check the planned conditions without launching the simulator."""
 
     def test_six_conditions_include_each_strategy_once(self) -> None:
-        """Cover the planned scene, error, width and offset variations.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Keep the twenty-four trial schedule complete and unique.
-        @param self - test case
-        """
+        """Cover the planned scene, error, width and offset variations."""
         cases = EVALUATION.planned_cases()
         self.assertEqual(len(cases), 24)
         self.assertEqual(len({case["result"] for case in cases}), 24)
@@ -51,13 +34,7 @@ class EvaluationTests(unittest.TestCase):
         )
 
     def test_alignment_displaces_half_voxel_at_horizon(self) -> None:
-        """Derive translation and rotation from the supplied resolution.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Keep the nonzero error geometry tied to one voxel edge.
-        @param self - test case
-        """
+        """Derive translation and rotation from the supplied resolution."""
         resolution = 0.1
         arguments = argparse.Namespace(
             voxel_resolution=resolution, drone_count=3,
@@ -76,13 +53,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(settings["sensor_range_widths"], 10.0)
 
     def test_resume_rejects_incompatible_recorded_parameters(self) -> None:
-        """Keep stale results out of a resumed comparison.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Check motion, range, goal and duration against the manifest.
-        @param self - test case
-        """
+        """Keep stale results out of a resumed comparison."""
         arguments = argparse.Namespace(
             voxel_resolution=0.1, drone_count=1, maximum_time=35.0,
             startup_timeout=120.0, run_timeout=1200.0, headless=False,

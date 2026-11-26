@@ -1,363 +1,390 @@
 % Author: Vinicius Trindade
-% Date: Nov 19, 2026
-% Purpose: Report the cooperative navigation method and simulation results.
+% Date: Nov 26, 2026
+% Purpose: Report the cooperative navigation method and simulation results in Portuguese.
 \documentclass[10pt,twocolumn]{article}
 \usepackage[a4paper,margin=1.8cm]{geometry}
+\usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
 \usepackage{lmodern}
 \usepackage{graphicx}
 \usepackage{boldline}
 \usepackage{amsmath}
 \usepackage[hidelinks]{hyperref}
-\graphicspath{{presentation/figures/}{../presentation/figures/}}
+\graphicspath{{figures/}}
 \setlength{\columnsep}{6mm}
 \raggedbottom
 \hypersetup{
-  pdftitle={Cooperative Navigation of UAVs with Shared 3D Maps and Alignment-Aware Clearance},
-  pdfauthor={Vinicius Trindade Dias Abel and Gustavo Ferreira Dias}
+  pdftitle={Navegação cooperativa de VANTs com mapas 3D compartilhados e margem de segurança adaptativa},
+  pdfauthor={Vinicius Trindade Dias Abel e Gustavo Ferreira Dias}
 }
 
-\title{Cooperative Navigation of UAVs with Shared 3D Maps and Alignment-Aware Clearance}
+\title{Navegação cooperativa de VANTs com mapas 3D compartilhados e margem de segurança adaptativa}
 \author{Vinicius Trindade Dias Abel \quad Gustavo Ferreira Dias\\[2pt]
-Department of Computer Science, Universidade Federal de Minas Gerais}
-\date{Mobile Robotics, Prof. Douglas G. Macharet, second semester of 2026}
+Departamento de Ciência da Computação, Universidade Federal de Minas Gerais}
+\date{Robótica Móvel, Prof. Douglas G. Macharet, segundo semestre de 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Three unmanned aerial vehicles (UAVs) navigate to separate goals in an
-initially unknown 3D environment in CoppeliaSim. Each UAV builds a voxel
-map from a 3D LiDAR and can plan over the maps of its peers. We compare
-local planning, direct map sharing, and sharing with either a fixed or an
-alignment-aware clearance margin. In an outdoor field-station simulation
-with direct sharing, all three UAVs reached their destinations within
-61.25 simulated seconds, and the simulator detected zero contacts. At the
-final map exchange, the root-mean-square distance from the 2,255 occupied
-voxel centers of the first UAV to the surveyed scene surfaces was
-0.107~m on a 0.308~m grid. Across 24 comparison trials in six conditions,
-the UAVs reached 68 of 72 goals, with 18 of 18 under direct sharing. Both
-margins cut the stops from 13 to eight relative to direct sharing, and
-peer maps raised the host planning time by more than 700\%. The adaptive
-margin reached all goals at zero alignment error, where the fixed margin
-reached two of three, and matched the fixed margin in the five conditions
-with injected error. These observations describe the tested geometries
-and error magnitudes.
+Três veículos aéreos não tripulados (VANTs) navegam até destinos
+distintos num ambiente 3D inicialmente desconhecido no CoppeliaSim. Cada
+VANT constrói um mapa de voxels a partir de um LiDAR 3D e pode planejar
+sobre os mapas dos colegas. Este trabalho compara o planejamento local, o
+compartilhamento direto de mapas e o compartilhamento com uma margem de segurança fixa ou com uma margem adaptativa ao erro de alinhamento. Numa simulação de
+uma estação de campo ao ar livre com compartilhamento direto, os três
+VANTs chegaram aos destinos em até 61,25 segundos simulados, e o
+simulador não detectou nenhum contato. Na última troca de mapas, a raiz
+do erro quadrático médio da distância entre os 2.255 centros de voxels
+ocupados do primeiro VANT e as superfícies da cena atingiu 0,107~m numa
+grade de 0,308~m. Em 24 ensaios de comparação em seis condições, os VANTs
+alcançaram 68 das 72 metas, com 18 de 18 no compartilhamento direto. As
+duas margens reduziram as paradas de 13 para oito em relação ao
+compartilhamento direto, e os mapas dos colegas elevaram o tempo de
+planejamento no computador em mais de 700\%. A margem adaptativa alcançou
+todas as metas com erro de alinhamento zero, condição em que a margem fixa
+alcançou duas de três, e empatou com a margem fixa nas cinco condições com
+erro injetado. Estas observações descrevem as geometrias e as magnitudes
+de erro testadas.
 
 \smallskip
-\noindent\textit{Keywords} \quad multi-UAV navigation, LiDAR,
-voxel maps, map sharing, clearance.
+\noindent\textit{Palavras-chave} \quad navegação com múltiplos VANTs,
+LiDAR, mapas de voxels, compartilhamento de mapas, margem de segurança.
 \end{abstract}
 
-\section{Introduction}
-An aerial robot can measure obstacles at several heights, but a single
-view can leave passages and obstacle faces unobserved. A teammate may
-observe regions that the robot cannot yet see. If the frames that carry
-shared observations disagree, the receiver can place a reported
-obstacle inside a physically open path. A larger clearance from
-received obstacles absorbs that displacement, but it can also close a
-path in the planner.
+\section{Introdução}
+Um robô aéreo mede obstáculos em várias alturas, mas um único ponto de
+vista pode deixar passagens e faces de obstáculos fora do alcance do
+sensor. Um colega pode observar regiões que o robô ainda não enxerga. Se
+os referenciais das observações compartilhadas discordam, o receptor pode
+posicionar um obstáculo recebido dentro de um caminho fisicamente livre.
+Uma margem maior em torno dos obstáculos recebidos absorve esse
+deslocamento, mas também pode fechar um caminho no planejador.
 
-In the DARPA Subterranean Challenge, the CERBERUS team deployed legged
-and flying robots to explore GPS-denied tunnels and urban structures.
-The robots built submaps and sent them to a base station for global
-optimization \cite[Sec.~6.3, pp.~292--293]{cerberus}. This deployment
-illustrates the practical need to align observations from different
-viewpoints.
+Este trabalho compara essas margens num controlador cinemático
+no CoppeliaSim, com destinos e mapas próprios para cada VANT. A pergunta
+do trabalho é se uma margem extra, derivada de limites declarados de
+posição e de guinada, altera a conclusão das missões, as paradas e o
+custo de planejamento em relação a uma margem fixa. O planejamento só
+local e o compartilhamento direto servem de estratégias de comparação.
+Uma missão gravada documenta o comportamento da navegação, e 24 ensaios
+registrados mostram os resultados sob mudanças na geometria da cena e
+no alinhamento.
 
-We implement this comparison in a fixed-attitude CoppeliaSim controller
-with separate goals and maps for each UAV. We ask whether an extra
-clearance derived from declared position and yaw bounds changes mission
-completion, stops and planning cost relative to a fixed margin.
-Local-only planning and direct sharing serve as comparison strategies.
-A recorded mission documents the navigation behavior, and 24 logged
-trials record outcomes under changes in scene geometry and alignment.
+\section{Trabalhos relacionados}
+No DARPA Subterranean Challenge, a equipe CERBERUS empregou robôs com
+pernas e robôs aéreos na exploração de túneis e estruturas urbanas sem
+GPS. Os robôs construíram submapas e os enviaram a uma estação base para
+a otimização global \cite[Sec.~6.3, pp.~292--293]{cerberus}. Essa
+operação ilustra a necessidade prática de alinhar observações de pontos
+de vista diferentes, mas a fusão acontece numa estação central, enquanto
+neste trabalho cada VANT funde os mapas dos colegas a bordo e planeja
+sobre o resultado.
 
-\section{Related work}
-OctoMap represents free, occupied, and unobserved space in a
-probabilistic octree \cite{hornung2013}. That distinction informs our
-deterministic voxel grid. Yamauchi defines frontiers at the boundary
-between open and unexplored space \cite{yamauchi1997}. Our planner
-moves to a reachable frontier when the known free cells hold no
-complete route to the goal. NanoMap retains local 3D measurements and
-accounts for pose uncertainty in proximity queries \cite{florence2018}.
-Here the uncertainty is a specified bound on the alignment of received
-voxel snapshots. The planner runs A* \cite{hart1968} on the grid that
-the available free cells define.
+O OctoMap representa o espaço livre, ocupado e não observado numa octree
+probabilística \cite{hornung2013}. Essa distinção orienta a grade de
+voxels determinística deste trabalho. Yamauchi define as fronteiras na
+divisa entre o espaço livre e o espaço inexplorado \cite{yamauchi1997}.
+O planejador deste trabalho leva o VANT a uma fronteira alcançável quando
+as células livres conhecidas não contêm uma rota completa até a meta. O
+NanoMap guarda medições 3D locais e considera a incerteza de pose nas
+consultas de proximidade \cite{florence2018}. Aqui a incerteza é um
+limite especificado para o alinhamento das cópias de voxels recebidas. O
+planejador executa o A* \cite{hart1968} sobre a grade que as células
+livres disponíveis definem.
 
-\section{Method}
+\section{Método}
 
-\subsection{Local sensing and map exchange}
-The simulation places three stock quadcopter models on equally spaced
-lanes. Each UAV carries the CoppeliaSim VPL-16 LiDAR model. A finite
-range return marks its endpoint voxel occupied and the traversed voxels
-free. A beam without an in-range return marks the traversed voxels free
-up to the mapping horizon. Cells with no observation remain unknown, and
-local occupied evidence takes precedence over local free evidence. The
-mapping step transforms each scan quadrant with the LiDAR pose at
-acquisition. It also discards returns near the measured body envelope of
-a peer and pads that envelope by the maximum shift from a return to the
-center of its voxel.
+\subsection{Percepção local e troca de mapas}
+A simulação posiciona três modelos de quadricóptero do próprio
+CoppeliaSim em faixas igualmente espaçadas. Cada VANT carrega o modelo de
+LiDAR VPL-16 do CoppeliaSim. Um retorno dentro do alcance marca o voxel
+do ponto final como ocupado e os voxels atravessados como livres. Um
+feixe sem retorno dentro do alcance marca os voxels atravessados como
+livres até o alcance do LiDAR. As células sem observação
+permanecem desconhecidas, e uma célula marcada como ocupada não volta a ser livre. A etapa de mapeamento transforma cada leitura do LiDAR para o referencial do mundo com a pose do sensor no instante da leitura. Ela também descarta os retornos que caem no volume do corpo de um colega, para que o colega não apareça como obstáculo no mapa.
 
-The stock model measures 0.4101~m across. In the comparison trials, the
-grid edge \textit{h} equals one quarter of this width, approximately
-0.1025~m. The mapping horizon spans ten widths, or 40\textit{h}. These
-geometric conventions set the spatial sampling scale. The simulator
-advances in steps of 0.05~s, and a 5~Hz LiDAR scan spans four steps.
-After the initial scan and each following four-step interval, the
-controller exchanges the local free and occupied voxel sets. A single
-Python process exchanges the three source maps in memory, which yields
-six directed deliveries per publication. Each receiver keeps the latest
-version per source and builds its own planning view. The receiver
-rotates and translates a snapshot about the anchor of the sender, then
-maps the transformed cells to its grid. Local evidence takes precedence
-where it conflicts with a received cell. The simulator pose that drives
-the controller stays exact, while the received maps carry the injected
-alignment offset.
+O modelo original mede 0,4101~m de largura. Nos ensaios de comparação, a
+aresta \textit{h} da grade vale um quarto dessa largura, cerca de
+0,1025~m. O alcance do LiDAR vale dez larguras, ou 40\textit{h}, e as duas proporções são convenções do projeto. O simulador avança em passos de 0,05~s, e uma
+varredura do LiDAR a 5~Hz dura quatro passos. Depois da varredura
+inicial e de cada intervalo seguinte de quatro passos, o controlador
+troca os conjuntos locais de voxels livres e ocupados. Um único processo Python faz a troca em memória, e cada VANT envia o mapa aos outros dois. Cada receptor guarda só a versão mais recente do mapa de cada colega e monta o próprio mapa combinado. Para isso, o receptor gira e translada o mapa recebido em torno da posição do VANT emissor e depois leva as células transformadas para a própria grade. Quando uma célula recebida conflita com a observação do próprio VANT, vale a observação própria. A pose do simulador que
+alimenta o controlador permanece exata, enquanto os mapas recebidos
+carregam o deslocamento de alinhamento injetado.
 
-\subsection{Clearance policies}
-Every strategy keeps the measured body extents and the same planner.
-Local planning considers only the map of the UAV itself. Direct sharing
-adds the received maps. For each occupied cell from a peer, all three
-sharing strategies account for the shift from its transformed center to
-its receiver-grid center and for the spread from the applied voxel
-rotation. The fixed and adaptive strategies add one further margin to
-the horizontal and vertical clearance of each such cell. The comparison
-sets the fixed extra margin to \textit{h}. The adaptive extra margin is
+\subsection{Estratégias de margem}
+Todas as estratégias mantêm as dimensões medidas do corpo e o mesmo
+planejador. O planejamento local considera só o mapa do próprio VANT. O
+compartilhamento direto acrescenta os mapas recebidos. Para cada célula
+ocupada vinda de um colega, as três estratégias de compartilhamento
+consideram o deslocamento entre o centro transformado da célula e o
+centro dela na grade do receptor, além do deslocamento que a rotação causa em cada voxel. As estratégias fixa e adaptativa somam mais uma margem à distância horizontal e vertical exigida em torno de cada uma dessas células. A
+comparação fixa a margem extra da estratégia fixa em \textit{h}. A margem
+extra adaptativa vale
 \begin{equation}
-\mathrm{m(r)} = \mathrm{B_t} + 2\mathrm{r}\sin(\mathrm{B_{yaw}}\mbox{/}2)\mbox{,}
+\mathrm{m(r)} = \mathrm{B_t} + 2\mathrm{r}\,\mathrm{sen}(\mathrm{B_{yaw}}\mbox{/}2)\mbox{,}
 \label{eq:margin}
 \end{equation}
-where \(\mathrm{B_t}\) is the translation bound, \(\mathrm{B_{yaw}}\) is
-the yaw bound in radians, and \(\mathrm{r}\) is the horizontal distance
-from the snapshot anchor of the sender to the voxel center. The yaw term
-equals the chord that the largest allowed rotation spans at that radius.
-The triangle inequality adds that displacement to the translation bound.
-At zero declared error, the adaptive extra margin is zero.
+em que \(\mathrm{B_t}\) é o limite de translação, \(\mathrm{B_{yaw}}\) é
+o limite de guinada em radianos e \(\mathrm{r}\) é a distância horizontal
+entre a posição do VANT emissor e o centro do voxel. O termo de
+guinada equivale à corda que a maior rotação permitida descreve nesse
+raio. A desigualdade triangular soma esse deslocamento ao limite de
+translação. Com erro declarado zero, a margem extra adaptativa vale zero.
 
-\subsection{Route execution and monitoring}
-A* expands six axis-aligned neighbors with the Manhattan distance as the
-heuristic, and it plans through confirmed free voxels. When A* finds no
-route to the goal, a separate search chooses a reachable frontier near
-the goal. Consecutive steps in the same direction form a flight segment.
-The kinematic controller follows a reference fixed to the LiDAR, and a
-measured rigid offset connects that reference to the body center. The
-nominal maximum speed equals one voxel per full scan, approximately
-0.513~m/s in the comparison trials. The segment profile keeps the
-0.13~m/s$^2$ nominal acceleration from the reference-motion calibration
-of the project.
+\subsection{Execução e monitoramento da rota}
+O A* expande seis vizinhos alinhados aos eixos, com a distância Manhattan
+como heurística, e planeja por voxels livres confirmados. Quando o A* não
+encontra rota até a meta, uma busca separada escolhe uma fronteira
+alcançável próxima da meta. Passos consecutivos na mesma direção formam
+um segmento de voo. O VANT se move nos três eixos, mas em um eixo
+por vez, e o corpo não inclina nem oscila durante o movimento.  A velocidade máxima nominal equivale a um voxel por varredura
+completa, cerca de 0,513~m/s nos ensaios de comparação. O perfil de cada segmento mantém a aceleração nominal de 0,13~m/s$^2$, medida no modelo dinâmico original do drone.
 
-The controller checks the planned segment against its planning map and
-the next short move against its own observations before it issues
-motion. A peer reservation rule tests the moving body boxes over the next
-step and holds conflicting moves in UAV identifier order. The simulator
-checks contact with the floor, scene obstacles, and other UAVs after each
-step. A hold can interrupt a kinematic move immediately.
+Antes de comandar o movimento, o controlador confere o segmento planejado
+contra o mapa de planejamento e o próximo movimento curto contra as
+próprias observações. Cada VANT também reserva o espaço que vai ocupar no próximo passo, e quando dois movimentos entram em conflito, o VANT de maior identificador espera. Depois de cada passo, o
+simulador verifica contato com o chão, com os obstáculos da cena e com os
+outros VANTs. Uma parada pode interromper um movimento de imediato.
 
 \begin{figure*}[t]
 \centering
-\begin{minipage}[t]{0.47\textwidth}
+\begin{minipage}[t]{0.32\textwidth}
   \centering
-  \includegraphics[height=57mm]{initial_map.png}\\
-  (a) Initial occupancy slice
+  \includegraphics[height=37mm]{field_station_camera.png}\\
+  (a) Câmera do simulador
 \end{minipage}\hfill
-\begin{minipage}[t]{0.49\textwidth}
+\begin{minipage}[t]{0.34\textwidth}
   \centering
-  \includegraphics[height=57mm]{body_trajectories.png}\\
-  (b) Recorded UAV body trajectories
+  \includegraphics[height=37mm]{field_station_overhead_map.png}\\
+  (b) Mapa do VANT~1 visto de cima
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\textwidth}
+  \centering
+  \includegraphics[height=37mm]{field_station_voxel_map.png}\\
+  (c) Mapa 3D do VANT~1
 \end{minipage}
-\caption{Occluded layout. (a) A horizontal slice at \textit{z} = 0.62 to 0.72~m
-from the combined observations of a separate 0.10~s map capture. Gray
-denotes unknown voxels, turquoise free voxels, dark blue occupied voxels,
-and orange the UAV starts. (b) Body-center tracks from the full
-direct-sharing mission, with circles at the starts and stars at the
-goals. The vehicles follow lateral bypasses around the occluding
-obstacles.}
-\label{fig:demonstration}
+\caption{Estação de campo aos 30,60~s da missão, na versão 154 do mapa.
+(a) Vista da câmera do simulador com os feixes do LiDAR que tiveram
+retorno. (b) Mapa combinado do VANT~1 visto de cima, em que cada coluna
+recebe a cor do voxel ocupado mais alto acima do solo, e o losango marca
+um destino. (c) Voxels ocupados do mapa combinado do VANT~1 em 3D, sem a
+camada do solo. Azul-petróleo, laranja e roxo indicam voxels que só os
+VANTs 1, 2 e 3 observaram, cinza escuro indica voxels de várias fontes e
+as linhas finas indicam as trajetórias.}
+\label{fig:station}
 \end{figure*}
 
-\section{Evaluation}
-The recorded demonstration runs the occluded layout with direct sharing
-and zero injected error. Each UAV starts at the center of its own lane,
-with the goal five drone widths ahead and a two-width-high obstacle in
-between. A separate early scan from the same geometry provides the
-occupancy slice in Figure~\ref{fig:demonstration}(a).
+\section{Avaliação}
+A demonstração gravada roda a cena com oclusão com compartilhamento direto e
+erro injetado zero. Cada VANT parte do centro da própria faixa, com a
+meta cinco larguras de drone à frente e um obstáculo de duas larguras de
+altura no meio do caminho.
 
-The comparison sets four strategies against six conditions, with three
-UAVs per trial and a 35~s simulated mission limit. The open layout has
-no obstacles. The multi-height layout places obstacles one, two, and
-three drone widths high across the lanes. The occluded layout also has
-wide-obstacle and shifted-start variants. The wide obstacles span 2.5
-drone widths and leave a nominal gap of 1.5 widths between adjacent
-obstacles. The shifted start lies one voxel lateral to the original lane
-center. All four strategies share the same starts, goals, and obstacles
-within each condition.
+A comparação cruza quatro estratégias com seis condições, com três VANTs
+por ensaio e um limite de 35~s simulados por missão. A cena aberta não
+tem obstáculos. A cena de várias alturas posiciona obstáculos de uma,
+duas e três larguras de drone de altura nas faixas. A cena com oclusão também tem variantes com obstáculo largo e com partida deslocada. Os obstáculos
+largos medem 2,5 larguras de drone e deixam um vão nominal de 1,5 largura
+entre obstáculos vizinhos. A partida deslocada fica um voxel ao lado do
+centro original da faixa. As quatro estratégias compartilham as mesmas
+partidas, metas e obstáculos dentro de cada condição.
 
-Five conditions inject a translation of half a voxel and a yaw that
-displaces a point by half a voxel at the sensing horizon. The declared
-bounds equal those offsets. The remaining condition has zero translation
-and yaw error. An arrival counts as a success if the simulator reports
-no contact. Simulated mission time, body-center distance, stops,
-planner calls, and host planning time describe individual flights. A
-stop is a hold that the safety checks or the reservation rule impose on
-a flight, and the planner calls count the initial plan and every later
-plan. The host planning time sums the wall-clock time of the planning
-views and planner calls of each UAV. One
-trial per condition and strategy gives a deterministic comparison. UAV
-outcomes within a trial share a simulation and may be correlated.
+Cinco condições injetam uma translação de meio voxel e uma guinada que
+desloca um ponto em meio voxel no alcance do LiDAR. Os limites
+declarados igualam esses deslocamentos. A condição restante tem erro de
+translação e de guinada zero. Uma chegada conta como sucesso se o
+simulador não relata contato. O tempo simulado da missão, a distância do
+centro do corpo, as paradas, as chamadas ao planejador e o tempo de
+planejamento no computador descrevem cada voo. Uma parada é uma interrupção que as verificações de segurança ou a reserva de espaço impõem a um voo, e
+as chamadas ao planejador contam o plano inicial e todos os planos
+seguintes. O tempo de planejamento no computador soma o tempo de relógio
+da montagem do mapa combinado e das chamadas ao planejador de cada VANT. Um
+ensaio por condição e estratégia produz uma comparação determinística. Os
+resultados dos VANTs de um mesmo ensaio compartilham uma simulação e
+podem apresentar correlação.
 
-We repeated the four zero-error occluded trials and kept their individual
-flight records. A separate field-station demonstration takes place on a
-12.2~m by 9.9~m site with walls, trees, boulders, storage tanks and a
-shelter. Each destination lies 18 drone widths (7.38~m) ahead of its
-start, beyond the 4.10~m LiDAR horizon. This demonstration runs a
-coarser grid (0.308~m), a speed ceiling of 1.54~m/s, direct sharing and
-a 90~s mission limit. The comparison trials retain the 0.103~m grid.
+Os quatro ensaios com oclusão e erro zero rodaram de novo, com o registro
+individual de cada voo. Uma demonstração separada de estação de campo
+acontece num terreno de 12,2~m por 9,9~m com muros, árvores, rochas,
+tanques de armazenamento e um abrigo. Cada destino fica 18 larguras de
+drone (7,38~m) à frente da partida, além do alcance de 4,10~m do
+LiDAR. Essa demonstração roda numa grade mais grossa (0,308~m), com velocidade máxima de 1,54~m/s, compartilhamento direto e limite de 90~s por
+missão. Os ensaios de comparação mantêm a grade de 0,103~m.
 
-For the field station, we reconstructed the occupancy of UAV~1 at its
-last exchange and exported the static triangle meshes of the simulator
-in world coordinates. For each distinct occupied voxel center, we
-measured its minimum Euclidean distance to any point on those triangles.
-This metric follows the reconstruction-to-reference direction of the
-mapping evaluation of Vizzo et al. \cite[Sec.~IV-B, eq.~2]{vizzo}, with a
-continuous mesh as the reference. The statistic weights each represented
-voxel once. The distance measures the location of observed surfaces,
-and the coverage of unseen regions requires a separate evaluation.
+Na estação de campo, a avaliação reconstruiu a ocupação do VANT~1 na
+última troca e exportou as malhas de triângulos estáticas do simulador em
+coordenadas do mundo. Para cada centro distinto de voxel ocupado, a
+avaliação mediu a menor distância euclidiana até qualquer ponto desses
+triângulos. Essa métrica segue a direção da reconstrução para a
+referência da avaliação de mapeamento de Vizzo et al.
+\cite[Sec.~IV-B, eq.~2]{vizzo}, com uma malha contínua como referência. A
+estatística dá peso um a cada voxel representado. A distância mede a
+posição das superfícies observadas, e a cobertura das regiões não vistas
+exige uma avaliação separada.
 
-\section{Results}
+\section{Resultados}
 
-\subsection{Recorded occluded mission}
-The recorded mission completed all three goals without contact. Each
-UAV arrived after 23.05~s of simulated time, traveled 3.426~m, recorded
-one stop and two planning decisions, and received maps from both peers.
-Each body center moved up to 0.666~m sideways from its start lane and
-stayed between 0.410 and 0.461~m high. Each planner found a complete
-route at the start and replanned at 8.25~s, and the new route moved the
-bypass one voxel farther from the lane center. The three recorded
-body-center paths in Figure~\ref{fig:demonstration}(b) follow these
-bypasses.
+\subsection{Missão gravada com oclusão}
+A missão gravada completou as três metas sem contato. Cada VANT chegou
+após 23,05~s de tempo simulado, percorreu 3,426~m, registrou uma parada e
+duas decisões de planejamento e recebeu mapas dos dois colegas. Cada
+centro do corpo se afastou até 0,666~m para o lado da faixa de partida e
+ficou entre 0,410 e 0,461~m de altura. Cada planejador encontrou uma rota
+completa na partida e replanejou aos 8,25~s, e a nova rota afastou o
+desvio um voxel a mais do centro da faixa.
 
-\subsection{Field-station mission}
-All three UAVs reached their assigned goals. UAVs 1, 2 and 3 traveled
-10.89, 8.38 and 9.00~m, arrived at 61.25, 34.30 and 39.30 simulated
-seconds, and recorded two, zero and one safety stops, respectively.
-The simulator detected zero contacts. The system finished the mission
-at 61.30~s, after it published 307 map versions with six peer deliveries
-per version. The last publication occurred at 61.20~s. The body-reference
-tracking error stayed at zero throughout this fixed-attitude kinematic
-run because the simulator applied the commanded position at each step.
-Localization onboard a physical aircraft would require an independent
-pose estimate.
-
-The last published planning view of UAV~1 contained 2,255 occupied
-cells. Their center-to-surface distances had a median of 0.091~m, an RMS
-of 0.107~m and a 95th percentile of 0.155~m. The nearest surfaces were
-ground or pavement for 1,453 cells (RMS 0.113~m) and station fixtures
-for 802 cells (RMS 0.097~m). These distances include the displacement
-that comes from the representation of each occupied cell by its center.
-A separate check across all 638,350 accepted returns through that
-exchange found a return-to-voxel-center RMS of 0.158~m. The maximum
-possible center displacement is half the voxel diagonal, or 0.266~m on
-this grid.
-
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=.97\linewidth]{field_station.jpg}
-\caption{Simulator view of the field station, with the three drones
-near the left side of the access lane. The shelter, tanks, rocks and
-tree canopies present surfaces at different heights.}
-\label{fig:station}
-\end{figure}
+\begin{minipage}[t]{0.32\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{efficiency_stops.pdf}\\
+  (a) Paradas
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{efficiency_planner_calls.pdf}\\
+  (b) Chamadas ao planejador
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{efficiency_planning_time.pdf}\\
+  (c) Tempo de planejamento
+\end{minipage}
+\caption{Paradas e chamadas ao planejador nas 18 missões de cada
+estratégia e tempo médio de planejamento por VANT no computador}
+\label{fig:efficiency}
+\end{figure*}
 
-\subsection{Four matched trials at zero alignment error}
-The fixed margin alone blocked a route in the repeated zero-error trials
-(Table~\ref{tab:matched}). Local, direct and adaptive planning produced
-the same arrival times and distances. With fixed clearance, UAV~3 held
-at 5.20~s. Its current cell was free and its next reference position
-passed the local check, but its planned segment failed clearance against
-an occupied cell from UAV~1. At 5.25~s the planner found no safe route,
-after UAV~3 had traveled 0.634~m. These arrival counts reproduce the
-zero-error row of the comparison trials.
+\subsection{Missão na estação de campo}
+Os três VANTs alcançaram as metas atribuídas. Os VANTs 1, 2 e 3
+percorreram 10,89, 8,38 e 9,00~m, chegaram aos 61,25, 34,30 e 39,30
+segundos simulados e registraram duas, zero e uma parada de segurança,
+nessa ordem. O simulador não detectou nenhum contato. O sistema encerrou
+a missão aos 61,30~s, depois de 307 trocas de mapa, em que cada VANT enviou o mapa aos outros dois. A última troca aconteceu aos 61,20~s. Aos 30,60~s, o mapa
+combinado do VANT~1 já reunia obstáculos que só os colegas tinham
+observado (Figura~\ref{fig:station}).
+O erro de seguimento da referência do corpo ficou em zero durante todo
+esse voo cinemático, porque o simulador aplicou a posição
+comandada a cada passo. A localização a bordo de uma aeronave física
+exigiria uma estimativa de pose independente.
+
+O último mapa combinado do VANT~1 continha 2.255 células
+ocupadas. As distâncias entre os centros e as superfícies tiveram mediana
+de 0,091~m, raiz do erro quadrático médio (RMS) de 0,107~m e percentil 95
+de 0,155~m. As superfícies mais próximas foram o chão ou o pavimento para
+1.453 células (RMS de 0,113~m) e as estruturas da estação para 802
+células (RMS de 0,097~m). Essas distâncias incluem o deslocamento que
+vem da representação de cada célula ocupada pelo próprio centro. Uma
+verificação separada sobre os 638.350 retornos aceitos até essa troca
+encontrou um RMS de 0,158~m entre o retorno e o centro do voxel. O
+deslocamento máximo possível do centro é metade da diagonal do voxel, ou
+0,266~m nessa grade.
+
+
+\subsection{Quatro ensaios pareados com erro de alinhamento zero}
+Só a margem fixa bloqueou uma rota nos ensaios repetidos com erro zero
+(Tabela~\ref{tab:matched}). Os planejamentos local, direto e adaptativo
+produziram os mesmos tempos de chegada e as mesmas distâncias. Com a margem fixa, o VANT~3 parou aos 5,20~s. A célula atual dele estava livre e
+a próxima posição de referência passou na verificação local, mas o
+segmento planejado falhou na margem exigida em torno de uma célula ocupada vinda do
+VANT~1. Aos 5,25~s o planejador não encontrou rota segura, depois de o
+VANT~3 percorrer 0,634~m. Essas contagens de chegada reproduzem a linha
+de erro zero dos ensaios de comparação.
 
 \input{tables/matched}
 
-\subsection{Strategy comparison}
-The strategy comparison indicated that direct sharing completed the most
-missions, and the per-trial logs in \texttt{results/evaluation/} hold the
-counts in Table~\ref{tab:completion}. Direct sharing completed all 18
-missions, and the simulator reported no contact across the 72 missions.
-The local strategy missed one goal in the wide-obstacle condition, where
-the UAV ran out of time without the peer view of the gap. Both margin
-strategies missed one goal in the multi-height condition, because the
-inflated received obstacles left no safe route. In the zero-error case,
-adaptive clearance reached all three goals and fixed clearance reached
-two. The two margins yielded the same arrival counts in each of the five
-conditions with injected error.
+\subsection{Comparação das estratégias}
+A comparação das estratégias indicou que o compartilhamento direto
+completou mais missões, e os registros por ensaio em
+\texttt{results/evaluation/} guardam as contagens da
+Tabela~\ref{tab:completion}. O compartilhamento direto completou as 18
+missões, e o simulador não relatou contato nas 72 missões. A estratégia
+local perdeu uma meta na condição de obstáculo largo, em que o VANT
+esgotou o tempo sem a visão do vão que os colegas tinham. As duas
+estratégias de margem perderam uma meta na condição de várias alturas,
+porque os obstáculos recebidos inflados não deixaram rota segura. No caso
+de erro zero, a margem adaptativa alcançou as três metas e a margem fixa alcançou duas. As duas margens produziram as mesmas contagens de chegada
+em cada uma das cinco condições com erro injetado.
 
 \input{tables/completion}
 
-Within the comparison, the efficiency results indicated that the margins
-traded planning time for fewer stops (Table~\ref{tab:efficiency}). Both
-margin strategies recorded eight stops against 13 under direct sharing,
-a reduction of 38.46\%, and 21 under local planning, a reduction of
-61.9\%. The extra clearance keeps the planned segments farther from
-received obstacles, so fewer moves fail the safety checks during flight.
-The adaptive margin recorded the same stops and planner calls as the fixed
-margin. Peer maps raised the mean host planning time per UAV by
-778.85\% under direct sharing, 736.1\% under the fixed margin and
-753.53\% under the adaptive margin relative to local planning, because
-each plan transforms and checks the received cells. The mean distance per
-arrival stayed between 3.23 and 3.28~m for all four strategies.
+Dentro da comparação, os resultados de eficiência indicaram que as
+margens trocaram tempo de planejamento por menos paradas
+(Figura~\ref{fig:efficiency}). As duas estratégias de margem registraram
+oito paradas contra 13 no compartilhamento direto, uma redução de
+38,46\%, e contra 21 no planejamento local, uma redução de 61,9\%. A margem extra mantém os segmentos planejados mais longe dos obstáculos
+recebidos, e por isso menos movimentos falham nas verificações de
+segurança durante o voo. A margem adaptativa registrou as mesmas paradas
+e chamadas ao planejador que a margem fixa. Os mapas dos colegas
+elevaram o tempo médio de planejamento por VANT no computador em 778,85\%
+no compartilhamento direto, 736,1\% na margem fixa e 753,53\% na margem
+adaptativa em relação ao planejamento local, porque cada plano
+transforma e verifica as células recebidas. A distância média por
+chegada ficou entre 3,23 e 3,28~m nas quatro estratégias.
 
-\input{tables/efficiency}
 
-\section{Discussion and conclusion}
-The recorded mission demonstrates map exchange, replanning, and
-simultaneous lateral bypasses with three simulated UAVs. The comparison
-suggests that peer maps can help in the wide-obstacle case and that
-inflated received obstacles can prevent the selection of a route in the
-multi-height case. The behavior at zero error agrees with
-Equation~\ref{eq:margin}, since the fixed rule still inflates peer
-obstacles when the declared alignment is exact. Both margins reduced the
-stops relative to direct sharing, but the outcomes provide no evidence of
-an adaptive-clearance benefit over the fixed margin in arrivals, stops or
-planner calls under injected error.
+\section{Discussão e conclusão}
+A missão gravada demonstra a troca de mapas, o replanejamento e os
+desvios laterais simultâneos com três VANTs simulados. A comparação
+sugere que os mapas dos colegas podem ajudar no caso de obstáculo largo
+e que os obstáculos recebidos inflados podem impedir a escolha de uma
+rota no caso de várias alturas. O comportamento com erro zero concorda
+com a Equação~\ref{eq:margin}, já que a regra fixa continua a inflar os
+obstáculos dos colegas quando o alinhamento declarado é exato. As duas
+margens reduziram as paradas em relação ao compartilhamento direto, mas
+os resultados não trazem evidência de vantagem da margem adaptativa sobre
+a margem fixa em chegadas, paradas ou chamadas ao planejador sob erro
+injetado.
 
-Accumulated planning and segment checks in the recorded mission took
-43.58 to 49.23~s per UAV on the host clock. CoppeliaSim advances in
-synchronized steps, so those timings are separate from the 23.05~s
-simulated flight time. The measured totals describe this run on one
-workstation.
+O planejamento e as verificações de segmento acumulados na missão
+gravada levaram de 43,58 a 49,23~s por VANT no relógio do computador. O
+CoppeliaSim avança em passos sincronizados, e por isso esses tempos
+ficam separados dos 23,05~s de voo simulado. Os totais medidos descrevem
+essa execução numa única estação de trabalho.
 
-The study controls the received-map displacement and keeps exact
-position for flight. The results hold for kinematic motion in these
-scenes. The planner confirms the route centerline and checks occupied
-cells, and part of the body envelope can intersect unknown space.
-Stepwise contact monitoring measures detected contact under these
-conditions, and opposing paths can deadlock under the reservation rule.
-The field-station measurement describes represented surfaces in one run
-at one resolution. It leaves map completeness and sensitivity to pose
-drift open. A test of robustness would require independent layouts or
-starting conditions, several perturbation magnitudes, estimated
-localization and a flight model with attitude dynamics.
+Esses resultados dependem de hipóteses fortes, e a simulação representa
+um caso ideal, distante do mundo real. Cada VANT recebe a pose exata do
+simulador, o LiDAR mede sem ruído, a comunicação entrega todos os mapas
+sem perda nem atraso e a cena permanece estática. O voo é cinemático, porque o controlador original do Quadcopter atingiu só
+cerca de 0,14~m/s de pico, passou até 3~cm do ponto nas curvas e levou
+208~s de relógio para 30~s de voo simulado. Assim, o drone segue a rota
+sem erro de seguimento e sem a inclinação que um quadrirrotor real sofre
+ao acelerar. A estratégia adaptativa conhece o tamanho exato do erro de
+alinhamento, porque o limite declarado iguala o erro injetado, e os
+testes cobrem uma única magnitude de erro, com um ensaio por combinação.
+O planejador também confirma só a linha central da rota, e parte do volume do corpo pode cruzar espaço desconhecido. Por isso, os
+resultados descrevem o comportamento nessas cenas e nessas condições, e
+não garantem o mesmo desempenho num voo real.
 
-\section*{Reproducibility}
+Os trabalhos futuros buscam aproximar a simulação do mundo real. O
+primeiro passo é adotar um modelo de drone com dinâmica completa e um
+controlador que reproduza a resposta de um quadrirrotor físico. O
+segundo é trocar a pose do simulador por uma estimativa a bordo, como a
+odometria LiDAR-inercial, e derivar o limite da margem adaptativa da
+incerteza desse estimador, em vez de declará-lo. O terceiro é considerar
+erros e incertezas em todo o sistema, com ruído no LiDAR, atualização
+probabilística do mapa, perda e atraso na comunicação e várias
+magnitudes de erro de alinhamento. Ensaios repetidos com partidas e
+cenas diferentes permitiriam então uma comparação estatística entre as
+estratégias.
+
+\section*{Reprodutibilidade}
 \raggedright
-The default launcher \texttt{run\_project.py} runs the direct-sharing
-occluded mission. The directory \texttt{results/evaluation/} holds the 24
-comparison logs and their manifest. Under \texttt{presentation/evidence/},
-\texttt{occluded\_trials.zip} contains the four matched zero-error trial
-logs and manifest, plus the earlier \texttt{occluded\_reference.json}
-flight and the separate \texttt{map\_preview.json} scan. To
-reconstruct a body-center trace, subtract the stored reference offset
-from the initial position and each sampled position in
-\texttt{flight\_trace}. The sum of the Euclidean distances between
-successive positions gives the distance traveled. The field-station
-archive, \texttt{field\_station.zip}, contains the native camera frames,
-sensor and map exchange records, reference meshes, and navigation log.
-\texttt{surface\_error.json} gives the geometric error by mesh and
-surface type. The README documents how to run each protocol and recompute
-the metrics.
+O comando \texttt{python3 run\_project.py}, na raiz do repositório, abre
+o CoppeliaSim, cria a cena, executa a missão com oclusão e compartilhamento
+direto e grava o resultado em \texttt{results/swarm\_navigation.json}. O
+script \texttt{scripts/run\_evaluation.py} roda os 24 ensaios de
+comparação e grava os registros em \texttt{results/evaluation/}. Para
+achar o simulador, o código procura uma única instalação
+\texttt{CoppeliaSim*} com o arquivo \texttt{coppeliaSim.sh} em
+\texttt{\textasciitilde/Aplicativos} e
+\texttt{\textasciitilde/Desktop/RoboticaMovel}. A opção
+\texttt{--coppelia-root} ou a variável de ambiente
+\texttt{COPPELIA\_ROOT} indicam outra pasta. O README do repositório
+detalha a instalação e os comandos.
 
 \begin{thebibliography}{6}
 \raggedright

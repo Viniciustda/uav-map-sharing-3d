@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""trajectories.py: render body trajectories from one navigation trial.
-
-Author: Vinicius Trindade
-Date:   Nov 20, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -18,15 +12,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 
 def body_position(position: list[float], offset: list[float]) -> tuple[float, float, float]:
-    """Convert a recorded navigation-reference position to body position.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Apply the trial's measured reference offset to one point.
-    @param position - world position of the navigation reference
-    @param offset - reference position relative to the drone body
-    @return world position of the drone body
-    """
+    """Convert a recorded navigation-reference position to body position."""
     if len(position) != 3 or len(offset) != 3:
         raise ValueError("positions and reference offsets must have three axes")
     if not all(isfinite(value) for value in (*position, *offset)):
@@ -35,15 +21,7 @@ def body_position(position: list[float], offset: list[float]) -> tuple[float, fl
 
 
 def render_trial(result_path: Path, output_directory: Path | None = None) -> tuple[Path, Path]:
-    """Save SVG and PNG views of one trial's measured body trajectories.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Plot flight traces, starts and goals in a metric 3D frame.
-    @param result_path - navigation trial JSON inside this repository
-    @param output_directory - optional output directory inside this repository
-    @return paths of the SVG and PNG figures
-    """
+    """Save SVG and PNG views of one trial's measured body trajectories."""
     result_path = result_path.resolve()
     if not result_path.is_relative_to(REPOSITORY_ROOT):
         raise ValueError("the trial result must be inside this repository")
@@ -119,12 +97,7 @@ def render_trial(result_path: Path, output_directory: Path | None = None) -> tup
 
 
 def main() -> None:
-    """Render one trial selected on the command line.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Parse result and output paths for a standalone figure command.
-    """
+    """Render one trial selected on the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--result", type=Path, required=True)
     parser.add_argument("--output-directory", type=Path)

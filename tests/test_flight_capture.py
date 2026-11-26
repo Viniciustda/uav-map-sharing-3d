@@ -1,9 +1,3 @@
-"""Check field survey transforms and the origin of displayed LiDAR beams.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 24, 2026
-"""
-
 from math import dist, sqrt
 from unittest import TestCase
 from unittest.mock import Mock
@@ -16,11 +10,7 @@ class FlightCaptureTests(TestCase):
     """Check evidence against known world-space examples."""
 
     def test_shape_vertices_use_world_pose(self) -> None:
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Preserve a translated and rotated triangle in the survey.
-        @param self - active test case
-        """
+        """Preserve a translated and rotated triangle in the survey."""
         sim = Mock()
         sim.getShapeMesh.return_value = ([0, 0, 0, 1, 0, 0, 0, 1, 0],
                                          [0, 1, 2], [])
@@ -34,11 +24,7 @@ class FlightCaptureTests(TestCase):
         })
 
     def test_sampled_return_retains_its_optical_origin(self) -> None:
-        """@author Gustavo Ferreira Dias
-        @date Nov 24, 2026
-        @brief Keep the flatter actual beam without biasing all-hit statistics.
-        @param self - active test case
-        """
+        """Keep the flatter actual beam without biasing all-hit statistics."""
         capture = FlightCapture.__new__(FlightCapture)
         capture.bins = {}
         capture.count = 0

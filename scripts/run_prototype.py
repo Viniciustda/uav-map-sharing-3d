@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""run_prototype.py: validate LiDAR mapping and altitude control in CoppeliaSim.
-
-Author: Vinicius Trindade
-Date:   Nov 17, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -21,17 +15,7 @@ from uav_map_sharing.voxel_map import Point3D, VoxelMap
 def _obstacle_points(
     sim: object, obstacle: int, points: list[Point3D], tolerance: float
 ) -> list[Point3D]:
-    """Select measured points inside the obstacle's axis-aligned box.
-
-    @author Vinicius Trindade
-    @date Nov 17, 2026
-    @brief Identify LiDAR returns from the prototype obstacle.
-    @param sim - CoppeliaSim remote API proxy
-    @param obstacle - obstacle object handle
-    @param points - LiDAR returns in world coordinates
-    @param tolerance - geometric matching tolerance in meters
-    @return measured points near the obstacle volume
-    """
+    """Select measured points inside the obstacle's axis-aligned box."""
     center = sim.getObjectPosition(obstacle, sim.handle_world)
     minimum_parameters = (
         sim.objfloatparam_objbbox_min_x,
@@ -64,18 +48,7 @@ def run(
     voxel_resolution: float,
     maximum_time: float,
 ) -> dict[str, object]:
-    """Read one LiDAR revolution and move the stock Quadcopter vertically.
-
-    @author Vinicius Trindade
-    @date Nov 17, 2026
-    @brief Execute the first measurable simulator prototype.
-    @param target_height - target altitude in world meters
-    @param arrival_radius - allowed center distance from the target in meters
-    @param lidar_frequency - installed VPL-16 revolution frequency in hertz
-    @param voxel_resolution - map voxel edge length in meters
-    @param maximum_time - maximum simulated flight time in seconds
-    @return measured sensor, map, and motion results
-    """
+    """Read one LiDAR revolution and move the stock Quadcopter vertically."""
     if any(
         not isfinite(value) or value <= 0
         for value in (arrival_radius, lidar_frequency, voxel_resolution, maximum_time)
@@ -143,12 +116,7 @@ def run(
 
 
 def main() -> None:
-    """Parse measured scenario values and save prototype results.
-
-    @author Vinicius Trindade
-    @date Nov 17, 2026
-    @brief Run the connected scene and write a JSON result.
-    """
+    """Parse measured scenario values and save prototype results."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target-height", required=True, type=float)
     parser.add_argument("--arrival-radius", required=True, type=float)

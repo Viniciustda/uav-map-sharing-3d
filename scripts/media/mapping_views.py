@@ -1,9 +1,3 @@
-"""Draw synchronized overhead, camera and voxel views of a recorded field run.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 24, 2026
-"""
-
 from __future__ import annotations
 
 from functools import lru_cache
@@ -27,13 +21,7 @@ SHARED = "#53656B"
 
 @lru_cache
 def font(size, bold=False):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Select the existing presentation typeface with a portable fallback.
-    @param size - text height in output pixels
-    @param bold - select bold face
-    @return Pillow font
-    """
+    """Select the existing presentation typeface with a portable fallback."""
     for family in ("Lato", "DejaVuSans"):
         name = ("-Bold" if bold else ("-Regular" if family == "Lato" else ""))
         try:
@@ -44,29 +32,12 @@ def font(size, bold=False):
 
 
 def text(draw, xy, value, size, bold=False, anchor="lt"):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Draw one fixed-position label in the video layout.
-    @param draw - Pillow drawing context
-    @param xy - pixel anchor
-    @param value - text to display
-    @param size - font size in pixels
-    @param bold - request bold face
-    @param anchor - Pillow text anchor
-    """
+    """Draw one fixed-position label in the video layout."""
     draw.text(xy, value, font=font(size, bold), fill=TEXT, anchor=anchor)
 
 
 def project_xy(points, bounds, size, padding):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Project XY world coordinates using equal metric scale in both axes.
-    @param points - world points in meters
-    @param bounds - fixed lower and upper scene coordinates
-    @param size - image width and height
-    @param padding - fixed viewport margin in pixels
-    @return projected pixel coordinates and pixels per meter
-    """
+    """Project XY world coordinates using equal metric scale in both axes."""
     extent = bounds[1, :2] - bounds[0, :2]
     scale = min((np.asarray(size) - 2 * padding) / extent)
     center = np.mean(bounds[:, :2], axis=0)
@@ -75,15 +46,7 @@ def project_xy(points, bounds, size, padding):
 
 
 def overhead_field(replay, capture, identifier=None, merged=None):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Paint observed columns, current returns and recorded body tracks.
-    @param replay - synchronized evidence and world bounds
-    @param capture - current camera and LiDAR record
-    @param identifier - a single local source or the combined receiver view
-    @param merged - accepted source mask for each voxel in the receiver map
-    @return map image including its metric scale and current UAV positions
-    """
+    """Paint observed columns, current returns and recorded body tracks."""
     inset = identifier is not None
     size = (253, 151) if inset else (652, 414)
     padding = 5 if inset else 22
@@ -179,14 +142,7 @@ def overhead_field(replay, capture, identifier=None, merged=None):
 
 
 def camera_field(replay, capture, size):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Overlay measured rays using the native vision sensor intrinsics.
-    @param replay - camera calibration and file locations
-    @param capture - synchronized camera image, body poses and scan returns
-    @param size - destination rectangle dimensions
-    @return letterboxed camera image with projected observations
-    """
+    """Overlay measured rays using the native vision sensor intrinsics."""
     calibration = replay.camera
     matrix = np.asarray(calibration["matrix"]).reshape(3, 4)
     with Image.open(replay.capture / capture["camera"]) as source:
@@ -232,15 +188,7 @@ def camera_field(replay, capture, size):
 
 
 def volume_field(replay, capture, masks, size):
-    """@author Gustavo Ferreira Dias
-    @date Nov 24, 2026
-    @brief Draw occupied cells at metric scale in a fixed orthographic view.
-    @param replay - current synchronized recording
-    @param capture - UAV body positions
-    @param masks - accepted sources per occupied voxel at UAV 1
-    @param size - image width and height
-    @return depth-ordered shaded voxel projection
-    """
+    """Draw occupied cells at metric scale in a fixed orthographic view."""
     lower, upper = replay.bounds
     # The orthographic view shares its orientation with the simulator camera.
     optical = np.asarray(replay.camera["matrix"]).reshape(3, 4)

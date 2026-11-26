@@ -1,9 +1,3 @@
-"""common.py: load matched trials and write one experimental metric.
-
-Author: Vinicius Trindade
-Date:   Nov 19, 2026
-"""
-
 from __future__ import annotations
 
 import csv
@@ -22,15 +16,7 @@ STRATEGIES = ("local", "shared", "shared_fixed", "shared_adaptive")
 def load_groups(
     manifest_path: Path, scenario: str,
 ) -> dict[tuple[str, float, float, float, str], list[dict]]:
-    """Read completed trial results without changing their source files.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Group UAV observations by layout, width, offset, error and strategy.
-    @param manifest_path - batch manifest inside the repository
-    @param scenario - selected scene or all scenes
-    @return grouped per-UAV result records
-    """
+    """Read completed trial results without changing their source files."""
     manifest_path = manifest_path.resolve()
     if not manifest_path.is_relative_to(REPOSITORY_ROOT):
         raise ValueError("the manifest must be inside this repository")
@@ -54,15 +40,7 @@ def load_groups(
 
 
 def output_directory(manifest_path: Path, scenario: str) -> Path:
-    """Place derived figures beside the corresponding raw experiment.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Keep all generated outputs inside the repository.
-    @param manifest_path - batch manifest
-    @param scenario - selected scene name
-    @return output directory for the selected scene
-    """
+    """Place derived figures beside the corresponding raw experiment."""
     directory = manifest_path.resolve().parent / "metrics" / scenario
     if not directory.is_relative_to(REPOSITORY_ROOT):
         raise ValueError("metric output must remain inside the repository")
@@ -75,19 +53,7 @@ def write_metric(
     value_of: Callable[[dict], float | None],
     percentage: bool = False,
 ) -> Path:
-    """Compute a metric and create its CSV and SVG figure.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Report sample counts and plot grouped values without imputation.
-    @param manifest_path - completed or partial batch manifest
-    @param scenario - selected scene or all scenes
-    @param name - metric filename stem
-    @param unit - value unit shown on the figure
-    @param value_of - per-UAV metric or None for a censored observation
-    @param percentage - whether to use a success proportion
-    @return path of the written CSV file
-    """
+    """Compute a metric and create its CSV and SVG figure."""
     groups = load_groups(manifest_path, scenario)
     if not groups:
         raise ValueError("the manifest has no completed trials for this scene")

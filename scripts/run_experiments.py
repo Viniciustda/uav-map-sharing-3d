@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""run_experiments.py: run matched swarm-navigation trials sequentially.
-
-Author: Vinicius Trindade
-Date:   Nov 19, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -21,12 +15,7 @@ from uav_map_sharing.simulator_session import REPOSITORY_ROOT
 
 
 def main() -> None:
-    """Run each requested strategy in a fresh simulator session.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Record matched scene settings and one result file per trial.
-    """
+    """Run each requested strategy in a fresh simulator session."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--drone-count", type=int, default=3)
     parser.add_argument("--scenarios", nargs="+", choices=(

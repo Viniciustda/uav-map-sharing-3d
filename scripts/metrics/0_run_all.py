@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""0_run_all.py: generate every metric figure and LaTeX table.
-
-Author: Vinicius Trindade
-Date:   Nov 19, 2026
-"""
-
 import argparse
 from pathlib import Path
 import subprocess
@@ -17,12 +11,7 @@ SCRIPTS = (
 
 
 def main() -> None:
-    """Run each standalone metric script in a fixed order.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Build derived outputs from one existing batch manifest.
-    """
+    """Run each standalone metric script in a fixed order."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--scenario", default="all")

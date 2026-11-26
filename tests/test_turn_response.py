@@ -1,30 +1,13 @@
-"""test_turn_response.py: check turn-braking measurements.
-
-Author: Vinicius Trindade
-Date:   Nov 18, 2026
-"""
-
 from unittest import TestCase
 
 from scripts.measure_turn_response import summarize_braking
 
 
 class TurnResponseTests(TestCase):
-    """Check the report for a reversal and a finite observation window.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Verify braking measurements independently of the simulator.
-    """
+    """Check the report for a reversal and a finite observation window."""
 
     def test_reports_first_reversal_and_peak_advance(self) -> None:
-        """Choose the first nonpositive velocity after a positive advance.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Measure overshoot from the fixed target and starting pose.
-        @param self - test case
-        """
+        """Choose the first nonpositive velocity after a positive advance."""
         samples = [
             {"hold_seconds": 0.05, "position": (0.60, 0, 0),
              "x_velocity_mps": 0.2},
@@ -43,13 +26,7 @@ class TurnResponseTests(TestCase):
                                0.04)
 
     def test_reports_no_reversal_before_duration_limit(self) -> None:
-        """Preserve the maximum observed advance when braking is incomplete.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Leave reversal time and position empty without a sign change.
-        @param self - test case
-        """
+        """Preserve the maximum observed advance when braking is incomplete."""
         samples = [
             {"hold_seconds": 0.05, "position": (0.60, 0, 0),
              "x_velocity_mps": 0.2},
@@ -64,13 +41,7 @@ class TurnResponseTests(TestCase):
                                0.02)
 
     def test_preserves_peak_before_an_immediate_reversal(self) -> None:
-        """Include the pose at the fixed-target command in the peak.
-
-        @author Vinicius Trindade
-        @date Nov 18, 2026
-        @brief Avoid understating overshoot when x reverses on the first step.
-        @param self - test case
-        """
+        """Include the pose at the fixed-target command in the peak."""
         samples = [
             {"hold_seconds": 0.05, "position": (0.61, 0, 0),
              "x_velocity_mps": -0.2},

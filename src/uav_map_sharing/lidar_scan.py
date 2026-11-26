@@ -1,9 +1,3 @@
-"""lidar_scan.py: read timestamped VPL-16 rays including range-limit misses.
-
-Author: Vinicius Trindade
-Date:   Nov 20, 2026
-"""
-
 from math import ceil, isfinite, pi, sqrt
 import re
 from struct import pack, unpack
@@ -13,15 +7,7 @@ from .voxel_map import Point3D
 
 
 def configure_sensor_frequency(sim: object, lidar: int, frequency: float) -> None:
-    """Set the rotation frequency in the installed sensor's Lua controller.
-
-    @author Vinicius Trindade
-    @date Nov 21, 2026
-    @brief Match the simulated acquisition rate to the Python scan schedule.
-    @param sim - CoppeliaSim API proxy
-    @param lidar - loaded VPL-16 model root
-    @param frequency - complete rotations per second
-    """
+    """Set the rotation frequency in the installed sensor's Lua controller."""
     if not isfinite(frequency) or frequency <= 0:
         raise ValueError("LiDAR frequency must be finite and positive")
     if frequency * sim.getSimulationTimeStep() > 1:
@@ -38,7 +24,7 @@ def configure_sensor_frequency(sim: object, lidar: int, frequency: float) -> Non
         r"(?m)^(\s*)frequency\s*=\s*[0-9.]+[^\r\n]*",
         (
             rf"\g<1>frequency={frequency:g} "
-            "-- Vinicius Trindade - UAV Map Sharing 3D - Nov 21, 2026 - Set scan rate."
+            "-- UAV Map Sharing 3D: set scan rate."
         ),
         source,
     )
@@ -50,16 +36,7 @@ def configure_sensor_frequency(sim: object, lidar: int, frequency: float) -> Non
 def configure_range_sensor(
     sim: object, lidar: int, resolution: float, maximum_range: float,
 ) -> None:
-    """Configure a finite mapping horizon and acquisition-frame packets.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Retain the VPL-16 channels and bound horizontal ray spacing.
-    @param sim - CoppeliaSim API proxy
-    @param lidar - loaded VPL-16 model root
-    @param resolution - occupancy voxel edge in meters
-    @param maximum_range - finite radial mapping horizon in meters
-    """
+    """Configure a finite mapping horizon and acquisition-frame packets."""
     if not all(isfinite(value) and value > 0
                for value in (resolution, maximum_range)):
         raise ValueError("resolution and maximum range must be finite and positive")
@@ -74,7 +51,7 @@ def configure_range_sensor(
                 continue
             source = source.replace("{1000,16}", "{" + str(samples) + ",16}")
             source = source.replace("return retVal", """
-    -- Vinicius Trindade - UAV Map Sharing 3D - Nov 20, 2026 - Store ray acquisition pose.
+    -- UAV Map Sharing 3D: store ray acquisition pose.
     local acquisition={sim.getSimulationTime()}
     for _,value in ipairs(sim.getObjectMatrix(inData.handle,sim.handle_world)) do
         acquisition[#acquisition+1]=value
@@ -88,17 +65,7 @@ def decode_rays(
     packet: list[float], matrix: list[float], maximum_range: float,
     mapping_range: float | None = None,
 ) -> tuple[list[Point3D], list[Point3D]]:
-    """Separate finite obstacle returns from measured range-limit rays.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Transform beam endpoints using their acquisition pose.
-    @param packet - beam counts followed by packed XYZ and range values
-    @param matrix - vision sensor world transform when the rays were acquired
-    @param maximum_range - configured sensor range in meters
-    @param mapping_range - optional shorter radial integration horizon
-    @return world-frame obstacle hits and free-ray endpoints
-    """
+    """Separate finite obstacle returns from measured range-limit rays."""
     if len(packet) < 2 or len(packet) != 2 + 4 * int(packet[0] * packet[1]):
         raise ValueError("invalid VPL-16 ray packet")
     limit = unpack("f", pack("f", maximum_range))[0]
@@ -120,25 +87,11 @@ def decode_rays(
 
 
 class RangeScanReader:
-    """Read each acquired sensor quadrant once.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Preserve range misses and the original pose of every quadrant.
-    """
+    """Read each acquired sensor quadrant once."""
 
     def __init__(self, sim: object, lidar: int,
                  mapping_range: float | None = None) -> None:
-        """Cache sensor handles and their configured ranges.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Initialize acquisition timestamps before starting flight.
-        @param self - scan reader
-        @param sim - CoppeliaSim API proxy
-        @param lidar - configured VPL-16 root
-        @param mapping_range - optional radial integration horizon in meters
-        """
+        """Cache sensor handles and their configured ranges."""
         self.sensors = sim.getObjectsInTree(lidar, sim.sceneobject_visionsensor)
         self.ranges = {
             sensor: sim.getObjectFloatParam(sensor, sim.visionfloatparam_far_clipping)
@@ -148,15 +101,7 @@ class RangeScanReader:
         self.timestamps = {}
 
     def read(self, sim: object) -> list[tuple[Point3D, list, list]]:
-        """Collect newly acquired quadrants with their own optical origins.
-
-        @author Vinicius Trindade
-        @date Nov 20, 2026
-        @brief Ignore quadrants already integrated in the current pose history.
-        @param self - scan reader
-        @param sim - CoppeliaSim API proxy
-        @return origin, hit points and miss endpoints for each new quadrant
-        """
+        """Collect newly acquired quadrants with their own optical origins."""
         scans = []
         for sensor in self.sensors:
             packets = sim.readVisionSensor(sensor)

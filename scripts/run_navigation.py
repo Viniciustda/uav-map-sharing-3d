@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""run_navigation.py: navigate one UAV through observed free space.
-
-Author: Vinicius Trindade
-Date:   Nov 18, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -36,15 +30,7 @@ DEFAULT_TRACKING_MARGIN = 0.02852
 
 
 def _model_radius(sim: object, drone: int) -> float:
-    """Measure a horizontal radius that encloses the Quadcopter model.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Use the model bounding-box diagonal for collision clearance.
-    @param sim - CoppeliaSim remote API proxy
-    @param drone - Quadcopter model handle
-    @return horizontal enclosing radius in meters
-    """
+    """Measure a horizontal radius that encloses the Quadcopter model."""
     width = (
         sim.getObjectFloatParam(drone, sim.objfloatparam_modelbbox_max_x)
         - sim.getObjectFloatParam(drone, sim.objfloatparam_modelbbox_min_x)
@@ -59,15 +45,7 @@ def _model_radius(sim: object, drone: int) -> float:
 
 
 def _model_half_height(sim: object, drone: int) -> float:
-    """Measure the vertical extent of the drone around its origin.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Bound the model above and below its reported position.
-    @param sim - CoppeliaSim remote API proxy
-    @param drone - Quadcopter model handle
-    @return largest vertical distance from the origin to the model bounds
-    """
+    """Measure the vertical extent of the drone around its origin."""
     lower = sim.getObjectFloatParam(drone, sim.objfloatparam_modelbbox_min_z)
     upper = sim.getObjectFloatParam(drone, sim.objfloatparam_modelbbox_max_z)
     if lower >= upper:
@@ -76,17 +54,7 @@ def _model_half_height(sim: object, drone: int) -> float:
 
 
 def _observe(sim: object, drone: int, sensor: int, voxel_map: VoxelMap) -> int:
-    """Integrate the current sensor sector and robot position.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Update the local 3D map from one simulation step.
-    @param sim - CoppeliaSim remote API proxy
-    @param drone - Quadcopter model handle
-    @param sensor - attached VPL-16 handle
-    @param voxel_map - mutable local occupancy map
-    @return number of LiDAR returns integrated
-    """
+    """Integrate the current sensor sector and robot position."""
     origin, points = read_world_scan(sim, sensor)
     voxel_map.integrate_scan(origin, points)
     voxel_map.mark_robot_pose(
@@ -98,17 +66,7 @@ def _observe(sim: object, drone: int, sensor: int, voxel_map: VoxelMap) -> int:
 def _has_contact(
     sim: object, drone_parts: int, obstacle: int, floor: int,
 ) -> bool:
-    """Check the drone collection against both stationary colliders.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 18, 2026
-    @brief Detect obstacle or floor contact at the current simulation step.
-    @param sim - simulator API proxy
-    @param drone_parts - collection containing the drone and attached parts
-    @param obstacle - prototype obstacle handle
-    @param floor - scene floor handle
-    @return whether the drone touches an obstacle or the floor
-    """
+    """Check the drone collection against both stationary colliders."""
     return any(
         sim.checkCollision(drone_parts, collider)[0] > 0
         for collider in (obstacle, floor)
@@ -119,18 +77,7 @@ def _plan_waypoints(
     voxel_map: VoxelMap, current: Point3D, goal: Point3D,
     clearances: dict[Cell3D, float], minimum_altitude: float,
 ) -> deque[Point3D]:
-    """Choose the next route from the current local map.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 18, 2026
-    @brief Keep ordered waypoints for a confirmed goal or a reachable frontier.
-    @param voxel_map - latest local occupancy evidence
-    @param current - measured drone position
-    @param goal - requested world-coordinate destination
-    @param clearances - physical clearance at each occupied voxel
-    @param minimum_altitude - lower bound for candidate cell centers
-    @return waypoints from the drone's position to the planned destination
-    """
+    """Choose the next route from the current local map."""
     route = plan_with_clearances(
         voxel_map, current, goal, clearances, minimum_altitude
     )
@@ -147,18 +94,7 @@ def _straight_prefix(
     voxel_map: VoxelMap, current: Point3D, waypoints: deque[Point3D],
     clearances: dict[Cell3D, float], minimum_altitude: float,
 ) -> int:
-    """Find the longest safe prefix of the next straight grid segment.
-
-    @author Gustavo Ferreira Dias
-    @date Nov 18, 2026
-    @brief Keep each grid turn and shorten the segment if clearance changes.
-    @param voxel_map - latest occupancy evidence
-    @param current - measured drone position
-    @param waypoints - remaining ordered grid centers and optional final goal
-    @param clearances - required clearance at each occupied cell
-    @param minimum_altitude - lower bound for candidate cell centers
-    @return number of consecutive waypoints represented by this segment
-    """
+    """Find the longest safe prefix of the next straight grid segment."""
     previous = voxel_map.cell_at(current)
     direction = None
     count = 0
@@ -189,22 +125,7 @@ def run(
     tracking_margin: float = DEFAULT_TRACKING_MARGIN,
     include_final_map: bool = False,
 ) -> dict:
-    """Follow locally known cells toward a goal or reachable frontier.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Measure the first closed-loop navigation run with one UAV.
-    @param goal - requested destination in world coordinates
-    @param voxel_resolution - edge length of one map voxel in meters
-    @param lidar_frequency - model's LiDAR revolution frequency in hertz
-    @param arrival_radius - allowed distance to a waypoint or goal
-    @param maximum_time - simulated time limit in seconds
-    @param maximum_speed - maximum reference speed in meters per second
-    @param acceleration - reference acceleration and braking magnitude
-    @param tracking_margin - measured position overshoot reserved for tracking
-    @param include_final_map - include final voxel indices for route analysis
-    @return route progress and collision measurements
-    """
+    """Follow locally known cells toward a goal or reachable frontier."""
     if not all(isfinite(axis) for axis in goal):
         raise ValueError("goal coordinates must be finite")
     for value in (
@@ -432,12 +353,7 @@ def run(
 
 
 def main() -> None:
-    """Read navigation parameters and write one JSON result.
-
-    @author Vinicius Trindade
-    @date Nov 18, 2026
-    @brief Execute a one-UAV navigation run in CoppeliaSim.
-    """
+    """Read navigation parameters and write one JSON result."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--launch", action="store_true",
                         help="open a fresh CoppeliaSim prototype scene")

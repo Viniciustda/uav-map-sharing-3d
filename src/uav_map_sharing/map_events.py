@@ -1,9 +1,3 @@
-"""Record incremental source-tagged occupancy and snapshot receipts.
-
-Author: Gustavo Ferreira Dias
-Date:   Nov 23, 2026
-"""
-
 import json
 from pathlib import Path
 
@@ -14,14 +8,7 @@ class MapEventRecorder:
     """Retain the previous published state for each source."""
 
     def __init__(self, path: Path) -> None:
-        """Reserve a new output file for one simulator run.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 23, 2026
-        @brief Create a line-delimited record without overwriting another run.
-        @param self - event recorder
-        @param path - new map event output path
-        """
+        """Reserve a new output file for one simulator run."""
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("x", encoding="utf-8"):
@@ -32,16 +19,7 @@ class MapEventRecorder:
         self, seconds: float, snapshots: list[MapSnapshot],
         stores: list[SharedMapStore],
     ) -> None:
-        """Write one event after the current snapshots have been received.
-
-        @author Gustavo Ferreira Dias
-        @date Nov 23, 2026
-        @brief Record source voxel changes and actual sender/receiver versions.
-        @param self - event recorder
-        @param seconds - elapsed mission time at publication
-        @param snapshots - nonempty snapshots of the same exchange version
-        @param stores - receiving stores after the exchange
-        """
+        """Write one event after the current snapshots have been received."""
         updates = []
         transfers = []
         for snapshot in snapshots:

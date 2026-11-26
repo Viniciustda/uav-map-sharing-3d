@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""latex_tables.py: write separate LaTeX tables from metric CSV files.
-
-Author: Vinicius Trindade
-Date:   Nov 19, 2026
-"""
-
 import argparse
 import csv
 from pathlib import Path
@@ -17,12 +11,7 @@ METRICS = (
 
 
 def main() -> None:
-    """Generate one LaTeX table per metric and selected scene.
-
-    @author Vinicius Trindade
-    @date Nov 19, 2026
-    @brief Preserve both the estimate and its observation count.
-    """
+    """Generate one LaTeX table per metric and selected scene."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--scenario", default="all")

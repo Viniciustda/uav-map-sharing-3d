@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""run_evaluation.py: run the planned navigation comparison sequentially.
-
-Author: Vinicius Trindade
-Date:   Nov 20, 2026
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -37,13 +31,7 @@ NOMINAL_ACCELERATION = 0.13
 
 
 def planned_cases() -> list[dict]:
-    """List one deterministic run per strategy and geometry condition.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Preserve a fixed, reviewable order for the study.
-    @return ordered case settings for twenty-four simulator trials
-    """
+    """List one deterministic run per strategy and geometry condition."""
     cases = []
     for name, (scenario, width, offset, scale) in zip(
         CONDITION_NAMES, CONDITIONS,
@@ -63,14 +51,7 @@ def planned_cases() -> list[dict]:
 
 
 def requested_settings(arguments: argparse.Namespace) -> dict:
-    """Derive a declared map-error geometry from the measured grid edge.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Record the same geometric basis for every planned condition.
-    @param arguments - validated command-line settings
-    @return serializable settings for the combined trial manifest
-    """
+    """Derive a declared map-error geometry from the measured grid edge."""
     resolution = arguments.voxel_resolution
     translation = resolution / 2
     horizon = HORIZON_VOXELS * resolution
@@ -104,33 +85,14 @@ def requested_settings(arguments: argparse.Namespace) -> dict:
 
 
 def save_manifest(path: Path, manifest: dict) -> None:
-    """Write completed-trial progress without truncating the prior manifest.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Atomically record a pending or completed trial.
-    @param path - combined manifest path
-    @param manifest - serializable requested settings and trial entries
-    """
+    """Write completed-trial progress without truncating the prior manifest."""
     temporary = path.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(manifest, indent=2) + "\n")
     os.replace(temporary, path)
 
 
 def read_result(result_path: Path, case: dict, settings: dict) -> dict:
-    """Validate a finished trial before accepting it into the manifest.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Reject stale results from another geometry or strategy.
-    @param result_path - existing trial JSON
-    @param case - expected scene and strategy
-    @param settings - shared study settings
-    @return completed result record
-    @note The result does not record its requested time limit or process timeouts.
-          Resume checks the observed duration and trusts the pending manifest
-          written before the child process started for those requested values.
-    """
+    """Validate a finished trial before accepting it into the manifest."""
     result = json.loads(result_path.read_text())
     expected = {
         "scenario": case["scenario"],
@@ -197,16 +159,7 @@ def read_result(result_path: Path, case: dict, settings: dict) -> dict:
 
 
 def manifest_entry(case: dict, result: dict, settings: dict) -> dict:
-    """Summarize one completed trial for the existing metric scripts.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Retain strategy, geometry, and relative result provenance.
-    @param case - planned trial settings
-    @param result - validated simulator result
-    @param settings - shared study settings
-    @return metric-compatible combined-manifest entry
-    """
+    """Summarize one completed trial for the existing metric scripts."""
     scale = case["alignment_scale"]
     return {
         **case,
@@ -220,16 +173,7 @@ def manifest_entry(case: dict, result: dict, settings: dict) -> dict:
 
 
 def trial_command(case: dict, settings: dict, result_path: Path) -> list[str]:
-    """Build the independent simulator command for one study case.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Pass all map and motion settings to a fresh trial process.
-    @param case - one geometry and map-use strategy
-    @param settings - shared study settings
-    @param result_path - new result file inside the study directory
-    @return command arguments for one simulator run
-    """
+    """Build the independent simulator command for one study case."""
     scale = case["alignment_scale"]
     command = [
         sys.executable,
@@ -263,14 +207,7 @@ def trial_command(case: dict, settings: dict, result_path: Path) -> list[str]:
 
 
 def run_study(arguments: argparse.Namespace) -> Path:
-    """Run unfinished cases and maintain a resumable combined manifest.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Preserve completed results while executing one trial at a time.
-    @param arguments - validated study arguments
-    @return path of the combined metric-compatible manifest
-    """
+    """Run unfinished cases and maintain a resumable combined manifest."""
     directory = arguments.output_directory.resolve()
     if not directory.is_relative_to(REPOSITORY_ROOT / "results"):
         raise ValueError("the output directory must be inside results/")
@@ -332,12 +269,7 @@ def run_study(arguments: argparse.Namespace) -> Path:
 
 
 def main() -> None:
-    """Validate study settings and execute or resume the planned cases.
-
-    @author Vinicius Trindade
-    @date Nov 20, 2026
-    @brief Keep a single command for the deterministic comparison.
-    """
+    """Validate study settings and execute or resume the planned cases."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--voxel-resolution", type=float, required=True)
     parser.add_argument("--drone-count", type=int, default=3)
