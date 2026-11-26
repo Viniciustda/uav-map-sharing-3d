@@ -6,7 +6,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{graphicx}
-\usepackage{booktabs}
+\usepackage{boldline}
 \usepackage{amsmath}
 \usepackage[hidelinks]{hyperref}
 \graphicspath{{presentation/figures/}{../presentation/figures/}}
@@ -28,19 +28,21 @@ Department of Computer Science, Universidade Federal de Minas Gerais}
 \begin{abstract}
 Three unmanned aerial vehicles (UAVs) navigate to separate goals in an
 initially unknown 3D environment in CoppeliaSim. Each UAV builds a voxel
-map with 3D LiDAR and can use its peers' maps to plan. We compare local
-planning, direct map sharing, and sharing with either a fixed or an
-alignment-aware clearance margin. In an outdoor field-station simulation,
-all three UAVs reached their destinations within 61.25 simulated seconds
-with direct sharing and zero detected contacts. At the final map exchange,
-the root-mean-square distance from the first UAV's 2,255 occupied voxel
-centers to the surveyed scene surfaces was 0.107 m on a 0.308 m grid.
-In four matched trials at zero alignment error, local, direct, and
-adaptive planning each reached all three goals. Fixed clearance reached two.
-The earlier study summary reports 68 arrivals in 72 missions across six
-conditions, including 18 of 18 under direct sharing. The two added margins
-reached identical arrival counts in the five cases with injected error.
-These observations describe the tested geometries and error magnitudes.
+map from a 3D LiDAR and can plan over the maps of its peers. We compare
+local planning, direct map sharing, and sharing with either a fixed or an
+alignment-aware clearance margin. In an outdoor field-station simulation
+with direct sharing, all three UAVs reached their destinations within
+61.25 simulated seconds, and the simulator detected zero contacts. At the
+final map exchange, the root-mean-square distance from the 2,255 occupied
+voxel centers of the first UAV to the surveyed scene surfaces was
+0.107~m on a 0.308~m grid. Across 24 comparison trials in six conditions,
+the UAVs reached 68 of 72 goals, with 18 of 18 under direct sharing. Both
+margins cut the stops from 13 to eight relative to direct sharing, and
+peer maps raised the host planning time by more than 700\%. The adaptive
+margin reached all goals at zero alignment error, where the fixed margin
+reached two of three, and matched the fixed margin in the five conditions
+with injected error. These observations describe the tested geometries
+and error magnitudes.
 
 \smallskip
 \noindent\textit{Keywords} \quad multi-UAV navigation, LiDAR,
@@ -50,75 +52,77 @@ voxel maps, map sharing, clearance.
 \section{Introduction}
 An aerial robot can measure obstacles at several heights, but a single
 view can leave passages and obstacle faces unobserved. A teammate may
-observe regions that the robot cannot yet see. If the frames used to
-share observations are misaligned, the receiver can place a reported
-obstacle inside a physically open path. Increasing clearance from
-received obstacles accounts for that displacement at the cost of
-potentially closing a path in the planner.
+observe regions that the robot cannot yet see. If the frames that carry
+shared observations disagree, the receiver can place a reported
+obstacle inside a physically open path. A larger clearance from
+received obstacles absorbs that displacement, but it can also close a
+path in the planner.
 
-In the DARPA Subterranean Challenge, the CERBERUS team used legged and
-flying robots to explore GPS-denied tunnels and urban structures. Robots
-built submaps and sent them to a base station for global optimization
-\cite[Sec.~6.3, pp.~292--293]{cerberus}. This deployment illustrates the
-practical need to align observations from different viewpoints.
+In the DARPA Subterranean Challenge, the CERBERUS team deployed legged
+and flying robots to explore GPS-denied tunnels and urban structures.
+The robots built submaps and sent them to a base station for global
+optimization \cite[Sec.~6.3, pp.~292--293]{cerberus}. This deployment
+illustrates the practical need to align observations from different
+viewpoints.
 
 We implement this comparison in a fixed-attitude CoppeliaSim controller
 with separate goals and maps for each UAV. We ask whether an extra
-clearance based on declared position and yaw bounds changes mission
-completion relative to a fixed margin. Local-only planning and direct
-sharing provide comparison strategies. A recorded mission documents the
-navigation behavior, and the original case comparison records outcomes
-under changes in scene geometry and alignment.
+clearance derived from declared position and yaw bounds changes mission
+completion, stops and planning cost relative to a fixed margin.
+Local-only planning and direct sharing serve as comparison strategies.
+A recorded mission documents the navigation behavior, and 24 logged
+trials record outcomes under changes in scene geometry and alignment.
 
 \section{Related work}
-OctoMap uses a probabilistic octree to represent free, occupied, and
-unobserved space \cite{hornung2013}. That distinction informs our
+OctoMap represents free, occupied, and unobserved space in a
+probabilistic octree \cite{hornung2013}. That distinction informs our
 deterministic voxel grid. Yamauchi defines frontiers at the boundary
-between open and unexplored space \cite{yamauchi1997}. We use a reachable
-frontier to continue toward a goal when the known free cells have no
-complete route. NanoMap retains local 3D measurements and accounts for
-pose uncertainty in proximity queries \cite{florence2018}. Here the
-uncertainty is a specified bound on the alignment of received voxel
-snapshots. The planner uses A* \cite{hart1968} on the grid induced by
-available free cells.
+between open and unexplored space \cite{yamauchi1997}. Our planner
+moves to a reachable frontier when the known free cells hold no
+complete route to the goal. NanoMap retains local 3D measurements and
+accounts for pose uncertainty in proximity queries \cite{florence2018}.
+Here the uncertainty is a specified bound on the alignment of received
+voxel snapshots. The planner runs A* \cite{hart1968} on the grid that
+the available free cells define.
 
 \section{Method}
 
 \subsection{Local sensing and map exchange}
 The simulation places three stock quadcopter models on equally spaced
-lanes. Each UAV uses the CoppeliaSim VPL-16 LiDAR model. Finite range
-returns mark their endpoint voxels occupied and traversed voxels free.
-A beam without an in-range return marks traversed voxels free up to the
-mapping horizon. Cells with no observation remain unknown, and local
-occupied evidence takes precedence over local free evidence.
-Each scan quadrant is transformed using the LiDAR pose at acquisition.
-The mapping update excludes returns near a peer's measured body
-envelope and pads that envelope by the maximum shift from a return to
-the center of its voxel.
+lanes. Each UAV carries the CoppeliaSim VPL-16 LiDAR model. A finite
+range return marks its endpoint voxel occupied and the traversed voxels
+free. A beam without an in-range return marks the traversed voxels free
+up to the mapping horizon. Cells with no observation remain unknown, and
+local occupied evidence takes precedence over local free evidence. The
+mapping step transforms each scan quadrant with the LiDAR pose at
+acquisition. It also discards returns near the measured body envelope of
+a peer and pads that envelope by the maximum shift from a return to the
+center of its voxel.
 
-The stock model measures 0.4101 m across. In the comparison trials the grid edge \textit{h} is one
-quarter of this width, approximately 0.1025 m. The mapping horizon is
-ten widths, or 40\textit{h}. These geometric conventions set the spatial
-sampling scale. The simulator advances in steps of 0.05 s and a 5 Hz
-LiDAR scan spans four steps. After the initial scan and each following
-four-step interval, the controller exchanges local free and occupied voxel
-sets. A single Python process exchanges the three source maps in memory,
-producing six directed deliveries per publication. Each receiver keeps
-the latest version per source and builds its own planning view. The receiver
-rotates and translates a snapshot about the sender's snapshot anchor,
-then maps the transformed cells to its grid. Local evidence takes
-precedence where it conflicts with a received cell. The simulator pose
-used by the controller stays exact while the received maps carry the
-injected alignment offset.
+The stock model measures 0.4101~m across. In the comparison trials, the
+grid edge \textit{h} equals one quarter of this width, approximately
+0.1025~m. The mapping horizon spans ten widths, or 40\textit{h}. These
+geometric conventions set the spatial sampling scale. The simulator
+advances in steps of 0.05~s, and a 5~Hz LiDAR scan spans four steps.
+After the initial scan and each following four-step interval, the
+controller exchanges the local free and occupied voxel sets. A single
+Python process exchanges the three source maps in memory, which yields
+six directed deliveries per publication. Each receiver keeps the latest
+version per source and builds its own planning view. The receiver
+rotates and translates a snapshot about the anchor of the sender, then
+maps the transformed cells to its grid. Local evidence takes precedence
+where it conflicts with a received cell. The simulator pose that drives
+the controller stays exact, while the received maps carry the injected
+alignment offset.
 
 \subsection{Clearance policies}
-Every strategy uses the measured body extents and the same planner.
-Local planning uses the UAV's own map. Direct sharing also uses
-received maps. For each occupied cell from a peer, all three sharing
-strategies account for the shift from its transformed center to its
-receiver-grid center and the spread from the applied voxel rotation.
-The fixed and adaptive strategies add one further margin to the
-horizontal and vertical clearance of each such cell. The comparison
+Every strategy keeps the measured body extents and the same planner.
+Local planning considers only the map of the UAV itself. Direct sharing
+adds the received maps. For each occupied cell from a peer, all three
+sharing strategies account for the shift from its transformed center to
+its receiver-grid center and for the spread from the applied voxel
+rotation. The fixed and adaptive strategies add one further margin to
+the horizontal and vertical clearance of each such cell. The comparison
 sets the fixed extra margin to \textit{h}. The adaptive extra margin is
 \begin{equation}
 \mathrm{m(r)} = \mathrm{B_t} + 2\mathrm{r}\sin(\mathrm{B_{yaw}}\mbox{/}2)\mbox{,}
@@ -126,28 +130,29 @@ sets the fixed extra margin to \textit{h}. The adaptive extra margin is
 \end{equation}
 where \(\mathrm{B_t}\) is the translation bound, \(\mathrm{B_{yaw}}\) is
 the yaw bound in radians, and \(\mathrm{r}\) is the horizontal distance
-from the sender's snapshot anchor to the voxel center. The yaw term is
-the chord spanned by the largest allowed rotation at that radius. The
-triangle inequality combines that displacement with the translation
-bound. At zero declared error the adaptive extra margin is zero.
+from the snapshot anchor of the sender to the voxel center. The yaw term
+equals the chord that the largest allowed rotation spans at that radius.
+The triangle inequality adds that displacement to the translation bound.
+At zero declared error, the adaptive extra margin is zero.
 
 \subsection{Route execution and monitoring}
-A* expands six axis-aligned neighbors with Manhattan distance as the
-heuristic. It plans through confirmed free voxels. When A* finds no
-route to the goal, a separate search chooses a reachable frontier
-near the goal. Consecutive steps in the same direction form a flight segment.
-The kinematic controller follows a reference fixed to the LiDAR. A
-measured rigid offset connects that reference to the body center.
-The nominal maximum speed is one voxel per full scan, approximately
-0.513 m/s in the comparison trials. The segment profile retains the 0.13 m/s$^2$ nominal
-acceleration from the project's reference-motion calibration.
+A* expands six axis-aligned neighbors with the Manhattan distance as the
+heuristic, and it plans through confirmed free voxels. When A* finds no
+route to the goal, a separate search chooses a reachable frontier near
+the goal. Consecutive steps in the same direction form a flight segment.
+The kinematic controller follows a reference fixed to the LiDAR, and a
+measured rigid offset connects that reference to the body center. The
+nominal maximum speed equals one voxel per full scan, approximately
+0.513~m/s in the comparison trials. The segment profile keeps the
+0.13~m/s$^2$ nominal acceleration from the reference-motion calibration
+of the project.
 
-The controller checks the planned segment against its planning map
-and the next short move against its own observations before issuing
-motion. A peer reservation rule tests moving body boxes over the next
-step and holds conflicting moves in UAV identifier order. The
-simulator checks contact with the floor, scene obstacles, and other
-UAVs after each step. A hold can interrupt a kinematic move immediately.
+The controller checks the planned segment against its planning map and
+the next short move against its own observations before it issues
+motion. A peer reservation rule tests the moving body boxes over the next
+step and holds conflicting moves in UAV identifier order. The simulator
+checks contact with the floor, scene obstacles, and other UAVs after each
+step. A hold can interrupt a kinematic move immediately.
 
 \begin{figure*}[t]
 \centering
@@ -161,8 +166,8 @@ UAVs after each step. A hold can interrupt a kinematic move immediately.
   \includegraphics[height=57mm]{body_trajectories.png}\\
   (b) Recorded UAV body trajectories
 \end{minipage}
-\caption{Occluded layout. (a) A horizontal slice at \textit{z} = 0.62 to 0.72 m
-from the combined observations of a separate 0.10 s map capture. Gray
+\caption{Occluded layout. (a) A horizontal slice at \textit{z} = 0.62 to 0.72~m
+from the combined observations of a separate 0.10~s map capture. Gray
 denotes unknown voxels, turquoise free voxels, dark blue occupied voxels,
 and orange the UAV starts. (b) Body-center tracks from the full
 direct-sharing mission, with circles at the starts and stars at the
@@ -172,81 +177,88 @@ obstacles.}
 \end{figure*}
 
 \section{Evaluation}
-The recorded demonstration uses the occluded layout with direct
-sharing and zero injected error. Each UAV starts at its own lane
-center, with the goal five drone widths ahead and a two-width-high
-obstacle in between. A separate early scan from the same geometry
-provides the occupancy slice in Figure~\ref{fig:demonstration}(a).
+The recorded demonstration runs the occluded layout with direct sharing
+and zero injected error. Each UAV starts at the center of its own lane,
+with the goal five drone widths ahead and a two-width-high obstacle in
+between. A separate early scan from the same geometry provides the
+occupancy slice in Figure~\ref{fig:demonstration}(a).
 
-The original comparison sets four strategies against six conditions
-with three UAVs per trial and a 35 s simulated mission limit. The
-open layout has no obstacles. The multi-height layout places
-obstacles one, two, and three drone widths high across the lanes.
-The occluded layout also has wide-obstacle and shifted-start variants.
-The wide obstacles span 2.5 drone widths, leaving a nominal gap of
-1.5 widths between adjacent obstacles. The shifted start is one
-voxel lateral to the original lane center. The same starts, goals,
-and obstacles apply to all four strategies within each condition.
+The comparison sets four strategies against six conditions, with three
+UAVs per trial and a 35~s simulated mission limit. The open layout has
+no obstacles. The multi-height layout places obstacles one, two, and
+three drone widths high across the lanes. The occluded layout also has
+wide-obstacle and shifted-start variants. The wide obstacles span 2.5
+drone widths and leave a nominal gap of 1.5 widths between adjacent
+obstacles. The shifted start lies one voxel lateral to the original lane
+center. All four strategies share the same starts, goals, and obstacles
+within each condition.
 
-Five conditions inject a translation of half a voxel and a yaw chosen to
-displace a point by half a voxel at the sensing horizon. The declared
-bounds equal those offsets. The remaining condition uses zero
-translation and yaw error. An arrival counts as a success if
-the simulator reports no contact. Simulated mission time, body-center
-distance, and stops describe individual flights. One trial per
-condition and strategy gives a deterministic comparison. UAV outcomes
-within a trial share a simulation and may be correlated.
+Five conditions inject a translation of half a voxel and a yaw that
+displaces a point by half a voxel at the sensing horizon. The declared
+bounds equal those offsets. The remaining condition has zero translation
+and yaw error. An arrival counts as a success if the simulator reports
+no contact. Simulated mission time, body-center distance, stops,
+planner calls, and host planning time describe individual flights. A
+stop is a hold that the safety checks or the reservation rule impose on
+a flight, and the planner calls count the initial plan and every later
+plan. The host planning time sums the wall-clock time of the planning
+views and planner calls of each UAV. One
+trial per condition and strategy gives a deterministic comparison. UAV
+outcomes within a trial share a simulation and may be correlated.
 
 We repeated the four zero-error occluded trials and kept their individual
-flight records. A separate field-station demonstration uses a
+flight records. A separate field-station demonstration takes place on a
 12.2~m by 9.9~m site with walls, trees, boulders, storage tanks and a
 shelter. Each destination lies 18 drone widths (7.38~m) ahead of its
-start, beyond the 4.10~m LiDAR horizon. This demonstration uses a
+start, beyond the 4.10~m LiDAR horizon. This demonstration runs a
 coarser grid (0.308~m), a speed ceiling of 1.54~m/s, direct sharing and
 a 90~s mission limit. The comparison trials retain the 0.103~m grid.
 
-For the field station, we reconstructed UAV~1's occupancy at its last
-exchange and exported the simulator's static triangle meshes in world
-coordinates. For each distinct occupied voxel center, we measured its
-minimum Euclidean distance to any point on those triangles. This uses
-the reconstruction-to-reference direction of Vizzo et al.'s mapping
-evaluation \cite[Sec.~IV-B, eq.~2]{vizzo}, with a continuous mesh as
-the reference. The statistic weights each represented voxel once.
-The distance measures the location of observed surfaces. Coverage of unseen
-regions requires a separate evaluation.
+For the field station, we reconstructed the occupancy of UAV~1 at its
+last exchange and exported the static triangle meshes of the simulator
+in world coordinates. For each distinct occupied voxel center, we
+measured its minimum Euclidean distance to any point on those triangles.
+This metric follows the reconstruction-to-reference direction of the
+mapping evaluation of Vizzo et al. \cite[Sec.~IV-B, eq.~2]{vizzo}, with a
+continuous mesh as the reference. The statistic weights each represented
+voxel once. The distance measures the location of observed surfaces,
+and the coverage of unseen regions requires a separate evaluation.
 
 \section{Results}
 
 \subsection{Recorded occluded mission}
-All three UAVs reached their goals after 23.05 s simulated time.
-Each traveled 3.426 m, recorded one stop and two planning decisions,
-and received maps from both peers. No contact was detected. Each
-body center moved up to 0.666 m sideways from its start lane and stayed
-between 0.410 and 0.461 m high. Each planner found a complete route at
-the start and replanned at 8.25 s, moving the bypass one voxel farther
-from the lane center. Figure~\ref{fig:demonstration}(b) shows the three
-recorded body-center paths.
+The recorded mission completed all three goals without contact. Each
+UAV arrived after 23.05~s of simulated time, traveled 3.426~m, recorded
+one stop and two planning decisions, and received maps from both peers.
+Each body center moved up to 0.666~m sideways from its start lane and
+stayed between 0.410 and 0.461~m high. Each planner found a complete
+route at the start and replanned at 8.25~s, and the new route moved the
+bypass one voxel farther from the lane center. The three recorded
+body-center paths in Figure~\ref{fig:demonstration}(b) follow these
+bypasses.
 
 \subsection{Field-station mission}
 All three UAVs reached their assigned goals. UAVs 1, 2 and 3 traveled
 10.89, 8.38 and 9.00~m, arrived at 61.25, 34.30 and 39.30 simulated
 seconds, and recorded two, zero and one safety stops, respectively.
 The simulator detected zero contacts. The system finished the mission
-at 61.30~s, after publishing 307 map versions with six peer deliveries
-per version. The last publication was at 61.20~s. Body-reference
-tracking error was zero throughout this fixed-attitude kinematic run
-because the simulator applied the commanded position at each step. Localization
-onboard a physical aircraft would require an independent pose estimate.
+at 61.30~s, after it published 307 map versions with six peer deliveries
+per version. The last publication occurred at 61.20~s. The body-reference
+tracking error stayed at zero throughout this fixed-attitude kinematic
+run because the simulator applied the commanded position at each step.
+Localization onboard a physical aircraft would require an independent
+pose estimate.
 
-UAV~1's last published planning view contained 2,255 occupied cells.
-Their center-to-surface distances had a median of 0.091~m, an RMS of
-0.107~m and a 95th percentile of 0.155~m. The nearest surfaces were
-ground or pavement for 1,453 cells (RMS 0.113~m), and station fixtures
+The last published planning view of UAV~1 contained 2,255 occupied
+cells. Their center-to-surface distances had a median of 0.091~m, an RMS
+of 0.107~m and a 95th percentile of 0.155~m. The nearest surfaces were
+ground or pavement for 1,453 cells (RMS 0.113~m) and station fixtures
 for 802 cells (RMS 0.097~m). These distances include the displacement
-from representing each occupied cell by its center. A separate check
-across all 638,350 accepted returns through that exchange found a
-return-to-voxel-center RMS of 0.158~m. The maximum possible center
-displacement is half the voxel diagonal, or 0.266~m on this grid.
+that comes from the representation of each occupied cell by its center.
+A separate check across all 638,350 accepted returns through that
+exchange found a return-to-voxel-center RMS of 0.158~m. The maximum
+possible center displacement is half the voxel diagonal, or 0.266~m on
+this grid.
 
 \begin{figure}[t]
 \centering
@@ -258,96 +270,71 @@ tree canopies present surfaces at different heights.}
 \end{figure}
 
 \subsection{Four matched trials at zero alignment error}
-Table~\ref{tab:matched} reports the newly recorded trials. Local,
-direct and adaptive planning produced the same arrival times and
-distances. With fixed clearance, UAV~3 held at 5.20~s. Its current cell
-was free and its next reference position passed the local check, but
-its planned segment failed clearance against an occupied cell from
-UAV~1. At 5.25~s the planner found no safe route. UAV~3 had traveled
-0.634~m. These arrival counts reproduce the corresponding zero-error
-row in the historical summary.
+The fixed margin alone blocked a route in the repeated zero-error trials
+(Table~\ref{tab:matched}). Local, direct and adaptive planning produced
+the same arrival times and distances. With fixed clearance, UAV~3 held
+at 5.20~s. Its current cell was free and its next reference position
+passed the local check, but its planned segment failed clearance against
+an occupied cell from UAV~1. At 5.25~s the planner found no safe route,
+after UAV~3 had traveled 0.634~m. These arrival counts reproduce the
+zero-error row of the comparison trials.
 
-\begin{table}[t]
-\centering
-\caption{Matched occluded trials with exact alignment. Mean arrival
-time includes only vehicles that reached their assigned goal. Contact
-counts include all three vehicles.}
-\label{tab:matched}
-\footnotesize
-\begin{tabular}{@{}lrrr@{}}
-\toprule
-Strategy & Arrivals & Contacts & Mean arrival (s) \\
-\midrule
-Local & 3/3 & 0 & 23.05 \\
-Direct & 3/3 & 0 & 23.05 \\
-Fixed & 2/3 & 0 & 23.45 \\
-Adaptive & 3/3 & 0 & 23.05 \\
-\bottomrule
-\end{tabular}
-\end{table}
+\input{tables/matched}
 
-\subsection{Original strategy comparison}
-Table~\ref{tab:completion} reproduces the original study's arrival
-counts. The retained summary reports no contact across its 72
-missions. The trial-level archive is unavailable for an independent
-recalculation of those counts. The recorded demonstration above is
-an independently checkable flight and is reported separately from
-the comparison totals.
+\subsection{Strategy comparison}
+The strategy comparison indicated that direct sharing completed the most
+missions, and the per-trial logs in \texttt{results/evaluation/} hold the
+counts in Table~\ref{tab:completion}. Direct sharing completed all 18
+missions, and the simulator reported no contact across the 72 missions.
+The local strategy missed one goal in the wide-obstacle condition, where
+the UAV ran out of time without the peer view of the gap. Both margin
+strategies missed one goal in the multi-height condition, because the
+inflated received obstacles left no safe route. In the zero-error case,
+adaptive clearance reached all three goals and fixed clearance reached
+two. The two margins yielded the same arrival counts in each of the five
+conditions with injected error.
 
-\begin{table}[t]
-\centering
-\caption{Arrivals out of three UAVs per trial, transcribed from the
-original study summary. Error denotes the nonzero alignment
-perturbation. Wide and offset conditions also use that perturbation.}
-\label{tab:completion}
-\footnotesize
-\setlength{\tabcolsep}{2.3pt}
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-Condition & Local & Direct & Fixed & Adaptive \\
-\midrule
-Open, error & 3/3 & 3/3 & 3/3 & 3/3 \\
-Occluded, error & 3/3 & 3/3 & 3/3 & 3/3 \\
-Multi-height, error & 3/3 & 3/3 & 2/3 & 2/3 \\
-Occluded, zero error & 3/3 & 3/3 & 2/3 & 3/3 \\
-Occluded, wide & 2/3 & 3/3 & 3/3 & 3/3 \\
-Occluded, offset & 3/3 & 3/3 & 3/3 & 3/3 \\
-\midrule
-Total & 17/18 & 18/18 & 16/18 & 17/18 \\
-\bottomrule
-\end{tabular}
-\end{table}
+\input{tables/completion}
 
-Direct sharing completed all 18 missions reported in the summary.
-The local strategy missed one goal in the wide-obstacle condition.
-Both margin strategies missed one goal in the multi-height condition.
-In the zero-error case, adaptive clearance reached all three goals
-and fixed clearance reached two. The two margins yielded the same
-arrival counts in each of the five conditions with injected error.
+Within the comparison, the efficiency results indicated that the margins
+traded planning time for fewer stops (Table~\ref{tab:efficiency}). Both
+margin strategies recorded eight stops against 13 under direct sharing,
+a reduction of 38.46\%, and 21 under local planning, a reduction of
+61.9\%. The extra clearance keeps the planned segments farther from
+received obstacles, so fewer moves fail the safety checks during flight.
+The adaptive margin recorded the same stops and planner calls as the fixed
+margin. Peer maps raised the mean host planning time per UAV by
+778.85\% under direct sharing, 736.1\% under the fixed margin and
+753.53\% under the adaptive margin relative to local planning, because
+each plan transforms and checks the received cells. The mean distance per
+arrival stayed between 3.23 and 3.28~m for all four strategies.
+
+\input{tables/efficiency}
 
 \section{Discussion and conclusion}
 The recorded mission demonstrates map exchange, replanning, and
-simultaneous lateral bypasses with three simulated UAVs. The historical
-comparison suggests that using peer maps can help in the wide-obstacle
-case and that inflating received obstacles can prevent a route from
-being selected in the multi-height case. The behavior at zero error
-is consistent with Equation~\ref{eq:margin}. The fixed rule still
-inflates peer obstacles when the declared alignment is exact.
-The available outcomes provide no evidence of an adaptive-clearance
-arrival benefit in the cases with injected error.
+simultaneous lateral bypasses with three simulated UAVs. The comparison
+suggests that peer maps can help in the wide-obstacle case and that
+inflated received obstacles can prevent the selection of a route in the
+multi-height case. The behavior at zero error agrees with
+Equation~\ref{eq:margin}, since the fixed rule still inflates peer
+obstacles when the declared alignment is exact. Both margins reduced the
+stops relative to direct sharing, but the outcomes provide no evidence of
+an adaptive-clearance benefit over the fixed margin in arrivals, stops or
+planner calls under injected error.
 
-Accumulated planning and segment checking in the recorded mission
-took 43.58 to 49.23 s per UAV on the host clock. CoppeliaSim uses
-synchronized stepping, so those timings are separate from the 23.05 s
+Accumulated planning and segment checks in the recorded mission took
+43.58 to 49.23~s per UAV on the host clock. CoppeliaSim advances in
+synchronized steps, so those timings are separate from the 23.05~s
 simulated flight time. The measured totals describe this run on one
 workstation.
 
-The study controls received-map displacement and uses exact position
-for flight. Results are limited to kinematic motion in these scenes.
-The planner confirms the route centerline and checks occupied cells.
-Part of the body envelope can intersect unknown space. Stepwise
-contact monitoring measures detected contact under these conditions,
-and opposing paths can deadlock under the reservation rule.
+The study controls the received-map displacement and keeps exact
+position for flight. The results hold for kinematic motion in these
+scenes. The planner confirms the route centerline and checks occupied
+cells, and part of the body envelope can intersect unknown space.
+Stepwise contact monitoring measures detected contact under these
+conditions, and opposing paths can deadlock under the reservation rule.
 The field-station measurement describes represented surfaces in one run
 at one resolution. It leaves map completeness and sensitivity to pose
 drift open. A test of robustness would require independent layouts or
@@ -357,18 +344,19 @@ localization and a flight model with attitude dynamics.
 \section*{Reproducibility}
 \raggedright
 The default launcher \texttt{run\_project.py} runs the direct-sharing
-occluded mission. Under \texttt{presentation/evidence/},
+occluded mission. The directory \texttt{results/evaluation/} holds the 24
+comparison logs and their manifest. Under \texttt{presentation/evidence/},
 \texttt{occluded\_trials.zip} contains the four matched zero-error trial
 logs and manifest, plus the earlier \texttt{occluded\_reference.json}
 flight and the separate \texttt{map\_preview.json} scan. To
 reconstruct a body-center trace, subtract the stored reference offset
 from the initial position and each sampled position in
-\texttt{flight\_trace}. Sum the Euclidean distances between successive
-positions to recover the distance traveled. The field-station archive,
-\texttt{field\_station.zip}, contains the native camera frames,
+\texttt{flight\_trace}. The sum of the Euclidean distances between
+successive positions gives the distance traveled. The field-station
+archive, \texttt{field\_station.zip}, contains the native camera frames,
 sensor and map exchange records, reference meshes, and navigation log.
-\texttt{surface\_error.json} gives geometric error by mesh and surface
-type. The README documents how to run each protocol and recompute
+\texttt{surface\_error.json} gives the geometric error by mesh and
+surface type. The README documents how to run each protocol and recompute
 the metrics.
 
 \begin{thebibliography}{6}
